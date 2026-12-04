@@ -1,7 +1,14 @@
 import { MaterialIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { FontFamily, Radius, Shadows, Spacing } from '../constants/theme';
+import {
+  FontFamily,
+  Radius,
+  Shadows,
+  Spacing,
+  TouchTarget,
+} from '../constants/theme';
 import { useApp } from '../context/AppContext';
 import { getStatusVisual } from '../data/parkingData';
 import { ParkingArea } from '../types/parking';
@@ -10,55 +17,88 @@ import { MotionPressable } from './MotionPressable';
 interface ParkingAreaCardProps {
   area: ParkingArea;
   onPress: () => void;
-  compact?: boolean;
+  showVehicleSuffix?: boolean;
 }
 
 export function ParkingAreaCard({
   area,
   onPress,
-  compact = true,
+  showVehicleSuffix = false,
 }: ParkingAreaCardProps) {
   const { palette } = useApp();
+  const glass = palette.rowGlass;
   const statusVisual = getStatusVisual(area.status, palette);
-  const freeRatio =
-    area.totalSlots > 0
-      ? Math.max(0, Math.min(1, area.availableSlots / area.totalSlots))
-      : 0;
-  const occupiedRatioPct = Math.round((1 - freeRatio) * 100);
-  const shortStatus =
-    area.status === 'Hampir Penuh' && compact ? 'Hampir' : area.status;
+  const displayName = area.name.replace('Parkiran ', '');
+  const titleText = showVehicleSuffix
+    ? `${displayName} · ${area.vehicleLabel}`
+    : displayName;
+  const statusLabel =
+    area.status === 'Hampir Penuh' ? 'Hampir penuh' : area.status;
+  const isFull = area.status === 'Penuh';
 
   return (
     <MotionPressable
+      scaleTo={0.98}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${area.name} ${area.vehicleLabel}, ${area.availableSlots} dari ${area.totalSlots} slot kosong, status ${area.status}`}
-      accessibilityHint="Ketuk untuk membuka peta blok slot parkir"
+      accessibilityLabel={`${titleText}, ${area.availableSlots} dari ${area.totalSlots} tempat kosong, ${area.status}. Ketuk untuk melihat denah`}
+      accessibilityHint="Ketuk untuk membuka denah area di tab Peta"
       style={[
         styles.card,
-        compact ? styles.cardHalf : styles.cardFull,
         {
-          backgroundColor: palette.surface,
-          borderColor: palette.outlineVariant,
+          backgroundColor: glass.bg,
+          borderColor: glass.border,
+          opacity: isFull ? 0.58 : 1,
         },
         Shadows.card,
       ]}
     >
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.iconBox,
-            { backgroundColor: palette.primarySoft },
-          ]}
-        >
-          <MaterialIcons
-            name={area.vehicle === 'motor' ? 'two-wheeler' : 'directions-car'}
-            size={18}
-            color={palette.primary}
-            importantForAccessibility="no"
-          />
-        </View>
+      {/* Lightweight faux-glass top sheen (no heavy blur per row) */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={[...glass.sheen]}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 0.7 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <View
+        pointerEvents="none"
+        style={[styles.specularRim, { backgroundColor: glass.specular }]}
+      />
 
+      <View
+        style={[
+          styles.iconBox,
+          {
+            backgroundColor: glass.iconBg,
+            borderColor: glass.iconBorder,
+          },
+        ]}
+      >
+        <MaterialIcons
+          name={area.vehicle === 'motor' ? 'two-wheeler' : 'directions-car'}
+          size={20}
+          color={palette.primary}
+          importantForAccessibility="no"
+        />
+      </View>
+
+      <View style={styles.middleCol}>
+        <Text
+          numberOfLines={1}
+          style={[styles.title, { color: palette.onSurface }]}
+        >
+          {titleText}
+        </Text>
+        <Text
+          numberOfLines={1}
+          style={[styles.subtitle, { color: palette.onSurfaceVariant }]}
+        >
+          {area.availableSlots} kosong dari {area.totalSlots}
+        </Text>
+      </View>
+
+      <View style={styles.rightCol}>
         <View
           style={[
             styles.statusPill,
@@ -70,7 +110,7 @@ export function ParkingAreaCard({
         >
           <MaterialIcons
             name={statusVisual.icon}
-            size={11}
+            size={12}
             color={statusVisual.text}
             importantForAccessibility="no"
           />
@@ -78,50 +118,27 @@ export function ParkingAreaCard({
             numberOfLines={1}
             style={[styles.statusText, { color: statusVisual.text }]}
           >
-            {shortStatus}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.titleBlock}>
-        <Text
-          numberOfLines={1}
-          style={[styles.title, { color: palette.onSurface }]}
-        >
-          {area.name.replace('Parkiran ', '')}
-        </Text>
-        <Text
-          numberOfLines={1}
-          style={[styles.subtitle, { color: palette.onSurfaceVariant }]}
-        >
-          {area.vehicleLabel}
-        </Text>
-      </View>
-
-      <View style={styles.bottomBlock}>
-        <View style={styles.slotRow}>
-          <Text style={[styles.slotNumber, { color: palette.onSurface }]}>
-            {area.availableSlots}
-          </Text>
-          <Text style={[styles.slotTotal, { color: palette.onSurfaceVariant }]}>
-            / {area.totalSlots}
+            {statusLabel}
           </Text>
         </View>
 
         <View
           style={[
-            styles.progressTrack,
-            { backgroundColor: palette.surfaceContainerHighest },
+            styles.linkPill,
+            {
+              backgroundColor: glass.pillBg,
+              borderColor: glass.pillBorder,
+            },
           ]}
         >
-          <View
-            style={[
-              styles.progressFill,
-              {
-                width: `${occupiedRatioPct}%`,
-                backgroundColor: statusVisual.accent,
-              },
-            ]}
+          <Text style={[styles.linkText, { color: glass.pillText }]}>
+            Lihat denah
+          </Text>
+          <MaterialIcons
+            name="chevron-right"
+            size={14}
+            color={glass.pillText}
+            importantForAccessibility="no"
           />
         </View>
       </View>
@@ -131,86 +148,78 @@ export function ParkingAreaCard({
 
 const styles = StyleSheet.create({
   card: {
+    width: '100%',
+    minHeight: TouchTarget.min + 24,
     borderRadius: Radius.xl,
     borderWidth: 1,
-    padding: Spacing.md,
-    gap: Spacing.sm + 4,
-    overflow: 'hidden',
-  },
-  cardHalf: {
-    width: '48.2%',
-  },
-  cardFull: {
-    width: '100%',
-  },
-  topRow: {
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md + 2,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 4,
+    gap: Spacing.md,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  specularRim: {
+    position: 'absolute',
+    top: 0,
+    left: 16,
+    right: 16,
+    height: 1,
   },
   iconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    flexShrink: 0,
+    width: 44,
+    height: 44,
+    borderRadius: Radius.md,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 1,
-    maxWidth: '68%',
+  middleCol: {
+    flex: 1,
+    minWidth: 0,
     gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-  },
-  statusText: {
-    fontSize: 10,
-    fontFamily: FontFamily.bold,
-    flexShrink: 1,
-  },
-  titleBlock: {
-    gap: 2,
   },
   title: {
     fontSize: 15,
     fontFamily: FontFamily.bold,
-    letterSpacing: -0.2,
   },
   subtitle: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontFamily: FontFamily.medium,
+    fontVariant: ['tabular-nums'],
   },
-  bottomBlock: {
-    gap: 8,
+  rightCol: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 6,
+    flexShrink: 0,
   },
-  slotRow: {
+  statusPill: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     gap: 4,
-  },
-  slotNumber: {
-    fontSize: 24,
-    fontFamily: FontFamily.extraBold,
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -0.5,
-  },
-  slotTotal: {
-    fontSize: 12,
-    fontFamily: FontFamily.semiBold,
-    fontVariant: ['tabular-nums'],
-  },
-  progressTrack: {
-    height: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: Radius.full,
-    overflow: 'hidden',
+    borderWidth: 1,
   },
-  progressFill: {
-    height: '100%',
+  statusText: {
+    fontSize: 11,
+    fontFamily: FontFamily.bold,
+  },
+  linkPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: Radius.full,
+    borderWidth: 1,
+  },
+  linkText: {
+    fontSize: 11.5,
+    fontFamily: FontFamily.bold,
   },
 });

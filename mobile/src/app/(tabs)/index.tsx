@@ -1,15 +1,15 @@
 import { MaterialIcons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
-  ViewStyle,
 } from 'react-native';
 import Animated, {
   Easing,
@@ -17,10 +17,13 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withRepeat,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
+import { DefaultVehicleModal } from '../../components/DefaultVehicleModal';
 import { GlossyHeader } from '../../components/GlossyHeader';
-import { GlossySurface } from '../../components/GlossySurface';
+import { HowToUseGuide } from '../../components/HowToUseGuide';
 import { LiquidGlassSurface } from '../../components/LiquidGlassSurface';
 import { MotionPressable } from '../../components/MotionPressable';
 import { ParkingAreaCard } from '../../components/ParkingAreaCard';
@@ -37,84 +40,162 @@ import {
 import { useApp } from '../../context/AppContext';
 import {
   AREA_TRENDS,
-  computeCrowdLevel,
   getCurrentWitaTimeContext,
   getStatusVisual,
 } from '../../data/parkingData';
-import { VehicleFilter } from '../../types/parking';
+import { ParkingArea, VehicleFilter } from '../../types/parking';
+
+const GUIDE_DISMISSED_KEY = 'eparkir.guideDismissed';
+
+/**
+ * Parameter pegas pil aktif filter kendaraan (~250-280 ms tanpa pantulan).
+ * - Naikkan `damping` (mis. 28 -> 34) agar gerak lebih redam/kalem.
+ * - Naikkan `stiffness` (mis. 280 -> 340) agar perpindahan lebih cepat; turunkan untuk lebih lambat.
+ * - `overshootClamping: true` memastikan pil berhenti tepat di tujuan tanpa melewati target.
+ */
+const SEGMENT_SPRING = {
+  damping: 28,
+  stiffness: 280,
+  mass: 1,
+  overshootClamping: true,
+} as const;
+
+const FILTER_OPTIONS: readonly {
+  id: VehicleFilter;
+  label: string;
+  icon: keyof typeof MaterialIcons.glyphMap;
+}[] = [
+  { id: 'motor', label: 'Motor', icon: 'two-wheeler' },
+  { id: 'mobil', label: 'Mobil', icon: 'directions-car' },
+  { id: 'all', label: 'Semua', icon: 'apps' },
+];
+
+function compareByAvailability(a: ParkingArea, b: ParkingArea): number {
+  if (b.availableSlots !== a.availableSlots) {
+    return b.availableSlots - a.availableSlots;
+  }
+  const ratioA = a.totalSlots > 0 ? a.availableSlots / a.totalSlots : 0;
+  const ratioB = b.totalSlots > 0 ? b.availableSlots / b.totalSlots : 0;
+  return ratioB - ratioA;
+}
 
 export default function BerandaScreen() {
   const {
     user,
+    isHydrating,
     areas,
     lastUpdated,
     syncStatus,
     palette,
+    vehicleFilter,
+    setVehicleFilter,
+    defaultVehicle,
+    hasChosenDefaultVehicle,
+    setDefaultVehicle,
     refreshAreas,
-    setSelectedTrendAreaId,
+    setSelectedMapAreaId,
   } = useApp();
   const router = useRouter();
-  const reducedMotion = useReducedMotion();
-  const [filter, setFilter] = useState<VehicleFilter>('all');
+  const reducedMotion = Boolean(useReducedMotion());
   const [refreshing, setRefreshing] = useState(false);
+  const [guideDismissed, setGuideDismissed] = useState<boolean | null>(null);
+  const [filterBarWidth, setFilterBarWidth] = useState(0);
   const spinDeg = useSharedValue(0);
+  const pillX = useSharedValue(0);
+  const showFirstTimeModal =
+    !isHydrating && Boolean(user) && !hasChosenDefaultVehicle;
+  const showGuide = guideDismissed === false && !showFirstTimeModal;
+
+  const activeFilterIndex = Math.max(
+    0,
+    FILTER_OPTIONS.findIndex((opt) => opt.id === vehicleFilter)
+  );
+  const segmentWidth =
+    filterBarWidth > Spacing.xs * 2
+      ? (filterBarWidth - Spacing.xs * 2) / FILTER_OPTIONS.length
+      : 0;
+
+  useEffect(() => {
+    if (segmentWidth <= 0) return;
+    const targetX = activeFilterIndex * segmentWidth;
+    if (reducedMotion) {
+      pillX.value = targetX;
+      return;
+    }
+    pillX.value = withSpring(targetX, SEGMENT_SPRING);
+  }, [activeFilterIndex, segmentWidth, reducedMotion, pillX]);
+
+  const activePillAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: pillX.value }],
+  }));
 
   useFocusEffect(
     useCallback(() => {
+      let active = true;
+      AsyncStorage.getItem(GUIDE_DISMISSED_KEY)
+        .then((val) => {
+          if (active) setGuideDismissed(val === '1');
+        })
+        .catch(() => {
+          if (active) setGuideDismissed(false);
+        });
       refreshAreas();
       const timer = setInterval(() => {
         refreshAreas();
       }, 30000);
-      return () => clearInterval(timer);
+      return () => {
+        active = false;
+        clearInterval(timer);
+      };
     }, [refreshAreas])
   );
 
-  const motorCount = areas.filter((a) => a.vehicle === 'motor').length;
-  const mobilCount = areas.filter((a) => a.vehicle === 'mobil').length;
-  const visibleAreas = areas.filter(
-    (area) => filter === 'all' || area.vehicle === filter
+  const handleDismissGuide = () => {
+    setGuideDismissed(true);
+    AsyncStorage.setItem(GUIDE_DISMISSED_KEY, '1').catch(() => {});
+  };
+
+  const filteredAreas = useMemo(
+    () =>
+      areas.filter(
+        (area) => vehicleFilter === 'all' || area.vehicle === vehicleFilter
+      ),
+    [areas, vehicleFilter]
   );
-  const totalAvailable = areas.reduce((sum, a) => sum + a.availableSlots, 0);
-  const totalSlots = areas.reduce((sum, a) => sum + a.totalSlots, 0);
-  const motorAvail = areas
-    .filter((a) => a.vehicle === 'motor')
-    .reduce((sum, a) => sum + a.availableSlots, 0);
-  const mobilAvail = areas
-    .filter((a) => a.vehicle === 'mobil')
-    .reduce((sum, a) => sum + a.availableSlots, 0);
 
-  // Best available recommendation matching active vehicle filter
+  // Urutan daftar: slot kosong terbanyak di atas, area Penuh paling bawah
+  const sortedAreas = useMemo(() => {
+    return [...filteredAreas].sort((a, b) => {
+      const aFull = a.status === 'Penuh' || a.availableSlots <= 0;
+      const bFull = b.status === 'Penuh' || b.availableSlots <= 0;
+      if (aFull !== bFull) return aFull ? 1 : -1;
+      return compareByAvailability(a, b);
+    });
+  }, [filteredAreas]);
+
+  // Area saran: slot kosong terbanyak (seri -> persentase kosong lebih besar), bukan Penuh
   const recommendedArea = useMemo(() => {
-    const pool = visibleAreas.length > 0 ? visibleAreas : areas;
-    return [...pool].sort((a, b) => b.availableSlots - a.availableSlots)[0];
-  }, [visibleAreas, areas]);
-
-  // Live WITA crowd snapshot across campus
-  const crowdSnapshot = useMemo(() => {
-    const { dayCode, hourIndex } = getCurrentWitaTimeContext();
-    const targetArea = recommendedArea ?? areas[0];
-    const points =
-      AREA_TRENDS[targetArea?.id ?? 'gedung-c-motor']?.days[dayCode] ?? [];
-    const currentPt = points[hourIndex] ?? { hour: '10.00', pct: 45 };
-    const quietestPt = [...points].sort((a, b) => a.pct - b.pct)[0];
-    return {
-      hour: currentPt.hour,
-      pct: currentPt.pct,
-      level: computeCrowdLevel(currentPt.pct),
-      quietHour: quietestPt?.hour ?? '14.00',
-    };
-  }, [recommendedArea, areas]);
-
-  const crowdTone =
-    crowdSnapshot.level === 'Ramai'
-      ? palette.status.full
-      : crowdSnapshot.level === 'Sedang'
-      ? palette.status.warning
-      : palette.status.available;
+    const candidates = filteredAreas.filter(
+      (area) => area.status !== 'Penuh' && area.availableSlots > 0
+    );
+    if (candidates.length === 0) return null;
+    return [...candidates].sort(compareByAvailability)[0];
+  }, [filteredAreas]);
 
   const recommendedStatus = recommendedArea
     ? getStatusVisual(recommendedArea.status, palette)
-    : palette.status.available;
+    : getStatusVisual('Tersedia', palette);
+
+  const witaLabel = useMemo(() => {
+    if (lastUpdated && lastUpdated.trim().length > 0) {
+      return lastUpdated.includes('WITA') ? lastUpdated : `${lastUpdated} WITA`;
+    }
+    const { dayCode, hourIndex } = getCurrentWitaTimeContext();
+    const fallbackHour =
+      AREA_TRENDS['gedung-c-motor']?.days[dayCode]?.[hourIndex]?.hour ??
+      '10.00';
+    return `${fallbackHour} WITA`;
+  }, [lastUpdated]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -137,24 +218,117 @@ export default function BerandaScreen() {
     transform: [{ rotate: `${spinDeg.value}deg` }],
   }));
 
+  const openAreaInMap = (areaId: string) => {
+    setSelectedMapAreaId(areaId);
+    router.navigate('/peta');
+  };
+
+  const displayUserName =
+    user?.name && user.name.trim().length > 0 ? user.name.trim() : 'Mahasiswa';
+
+  const sectionTitle =
+    vehicleFilter === 'motor'
+      ? 'Semua area motor'
+      : vehicleFilter === 'mobil'
+        ? 'Semua area mobil'
+        : 'Semua area';
+
+  const recommendationSubtitle =
+    vehicleFilter === 'motor'
+      ? 'Parkir motor terbaik sekarang'
+      : vehicleFilter === 'mobil'
+        ? 'Parkir mobil terbaik sekarang'
+        : 'Parkir terbaik sekarang';
+
+  const emptyFullMessage =
+    vehicleFilter === 'motor'
+      ? 'Semua area motor sedang penuh'
+      : vehicleFilter === 'mobil'
+        ? 'Semua area mobil sedang penuh'
+        : 'Semua area parkir sedang penuh';
+
+  const promoIconName: keyof typeof MaterialIcons.glyphMap =
+    recommendedArea?.vehicle === 'motor'
+      ? 'two-wheeler'
+      : recommendedArea?.vehicle === 'mobil'
+        ? 'directions-car'
+        : vehicleFilter === 'motor'
+          ? 'two-wheeler'
+          : vehicleFilter === 'mobil'
+            ? 'directions-car'
+            : 'local-parking';
+
   return (
-    <ScrollView
-      showsVerticalScrollIndicator={false}
-      style={[styles.container, { backgroundColor: palette.background }]}
-      contentContainerStyle={styles.content}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={handleRefresh}
-          tintColor={palette.primary}
-        />
-      }
-    >
+    <View style={[styles.container, { backgroundColor: palette.background }]}>
+      {/* Fixed ambient orange radial orbs behind scrollable glass surfaces */}
+      <Svg
+        pointerEvents="none"
+        width="100%"
+        height="100%"
+        viewBox="0 0 400 800"
+        preserveAspectRatio="xMidYMid slice"
+        style={StyleSheet.absoluteFill}
+      >
+        <Defs>
+          <RadialGradient id="homeOrb1" cx="50%" cy="50%" r="50%">
+            <Stop
+              offset="0%"
+              stopColor={palette.ambientOrbs.colors[0]}
+              stopOpacity={palette.ambientOrbs.opacities[0]}
+            />
+            <Stop
+              offset="100%"
+              stopColor={palette.ambientOrbs.colors[0]}
+              stopOpacity="0"
+            />
+          </RadialGradient>
+          <RadialGradient id="homeOrb2" cx="50%" cy="50%" r="50%">
+            <Stop
+              offset="0%"
+              stopColor={palette.ambientOrbs.colors[1]}
+              stopOpacity={palette.ambientOrbs.opacities[1]}
+            />
+            <Stop
+              offset="100%"
+              stopColor={palette.ambientOrbs.colors[1]}
+              stopOpacity="0"
+            />
+          </RadialGradient>
+          <RadialGradient id="homeOrb3" cx="50%" cy="50%" r="50%">
+            <Stop
+              offset="0%"
+              stopColor={palette.ambientOrbs.colors[2]}
+              stopOpacity={palette.ambientOrbs.opacities[2]}
+            />
+            <Stop
+              offset="100%"
+              stopColor={palette.ambientOrbs.colors[2]}
+              stopOpacity="0"
+            />
+          </RadialGradient>
+        </Defs>
+        <Circle cx="330" cy="145" r="150" fill="url(#homeOrb1)" />
+        <Circle cx="65" cy="410" r="165" fill="url(#homeOrb2)" />
+        <Circle cx="315" cy="655" r="155" fill="url(#homeOrb3)" />
+      </Svg>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        style={styles.scrollView}
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={palette.primary}
+          />
+        }
+      >
       <GlossyHeader>
         <View style={styles.topBar}>
           <View style={styles.titleCol}>
             <Text style={[styles.greeting, { color: palette.onSurfaceVariant }]}>
-              Halo, {user?.name ?? 'Mahasiswa'}
+              Halo, {displayUserName}
             </Text>
             <Text style={[styles.pageTitle, { color: palette.onBackground }]}>
               Parkir FT Unmul
@@ -190,309 +364,327 @@ export default function BerandaScreen() {
       </GlossyHeader>
 
       <View style={styles.main}>
-        {/* Glossy Hero Card */}
-        <GlossySurface radius={Radius.xl} style={styles.heroCard}>
-          <View style={styles.heroTopRow}>
-            <View style={{ gap: 2 }}>
-              <Text style={styles.heroLabel}>Slot Kosong Kampus</Text>
-              <View style={styles.heroNumbers}>
-                <Text style={styles.heroMain}>{totalAvailable}</Text>
-                <Text style={styles.heroSub}>/ {totalSlots}</Text>
-              </View>
-            </View>
+        {/* 2. Liquid Glass Segmented Filter: Motor | Mobil | Semua */}
+        <LiquidGlassSurface
+          isInteractive
+          showSpecularRim
+          intensity="regular"
+          borderRadius={Radius.full}
+          style={styles.filterBar}
+        >
+          <View
+            style={styles.filterInner}
+            onLayout={(e) => {
+              const w = Math.round(e.nativeEvent.layout.width);
+              if (w > 0 && w !== filterBarWidth) setFilterBarWidth(w);
+            }}
+          >
+            {segmentWidth > 0 ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.slidingPillWrap,
+                  { width: segmentWidth },
+                  activePillAnimStyle,
+                ]}
+              >
+                <LiquidGlassSurface
+                  tint="orange"
+                  showSpecularRim
+                  borderRadius={Radius.full}
+                  style={StyleSheet.absoluteFill}
+                >
+                  <LinearGradient
+                    colors={[...palette.filterActiveGlass.gradient]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                </LiquidGlassSurface>
+              </Animated.View>
+            ) : null}
 
-            <View style={styles.heroRightCol}>
-              <View style={styles.glassChip}>
-                <View
-                  style={[
-                    styles.pulseDot,
-                    {
-                      backgroundColor:
-                        syncStatus === 'cached' ? '#FDE68A' : '#86EFAC',
-                    },
-                  ]}
-                />
-                <Text style={styles.glassChipText}>
-                  {syncStatus === 'cached' ? 'Offline' : 'Live'}
-                </Text>
-              </View>
-              <Text style={styles.heroTime}>{lastUpdated}</Text>
-            </View>
-          </View>
-
-          <View style={styles.heroFooter}>
-            <View style={styles.heroStatPill}>
-              <MaterialIcons
-                name="two-wheeler"
-                size={15}
-                color="#FFFFFF"
-                importantForAccessibility="no"
-              />
-              <Text style={styles.heroStatText}>{motorAvail} Motor</Text>
-            </View>
-            <View style={styles.heroStatPill}>
-              <MaterialIcons
-                name="directions-car"
-                size={15}
-                color="#FFFFFF"
-                importantForAccessibility="no"
-              />
-              <Text style={styles.heroStatText}>{mobilAvail} Mobil</Text>
-            </View>
-          </View>
-        </GlossySurface>
-
-        {/* Smart Pulse & Recommendation Bento Row */}
-        <View style={styles.widgetRow}>
-          {recommendedArea ? (
-            <MotionPressable
-              onPress={() =>
-                router.push({
-                  pathname: '/area/[id]',
-                  params: { id: recommendedArea.id },
-                })
-              }
-              accessibilityRole="button"
-              accessibilityLabel={`Rekomendasi parkir ${recommendedArea.name} ${recommendedArea.vehicleLabel}`}
-              style={[
-                styles.widgetCard,
-                {
-                  backgroundColor: palette.surface,
-                  borderColor: palette.outlineVariant,
-                },
-                Shadows.card,
-              ]}
-            >
-              <View style={styles.widgetTop}>
-                <View
-                  style={[
-                    styles.widgetBadge,
-                    { backgroundColor: recommendedStatus.bg },
-                  ]}
+            {FILTER_OPTIONS.map((option) => {
+              const active = vehicleFilter === option.id;
+              return (
+                <Pressable
+                  key={option.id}
+                  onPress={() => setVehicleFilter(option.id)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`Filter ${option.label}`}
+                  style={styles.filterOption}
                 >
                   <MaterialIcons
-                    name="bolt"
-                    size={13}
-                    color={recommendedStatus.text}
+                    name={option.icon}
+                    size={16}
+                    color={
+                      active ? palette.promoCard.text : palette.onSurfaceVariant
+                    }
                     importantForAccessibility="no"
                   />
                   <Text
                     style={[
-                      styles.widgetBadgeText,
-                      { color: recommendedStatus.text },
+                      styles.filterText,
+                      {
+                        color: active
+                          ? palette.promoCard.text
+                          : palette.onSurfaceVariant,
+                      },
                     ]}
                   >
-                    Terluang
+                    {option.label}
                   </Text>
-                </View>
-                <MaterialIcons
-                  name="arrow-outward"
-                  size={15}
-                  color={palette.outline}
-                  importantForAccessibility="no"
-                />
-              </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </LiquidGlassSurface>
 
-              <Text
-                numberOfLines={1}
-                style={[styles.widgetTitle, { color: palette.onSurface }]}
-              >
-                {recommendedArea.name.replace('Parkiran ', '')} ·{' '}
-                {recommendedArea.vehicleLabel}
-              </Text>
-              <Text
-                style={[styles.widgetValue, { color: recommendedStatus.accent }]}
-              >
-                {recommendedArea.availableSlots} slot kosong
-              </Text>
-            </MotionPressable>
-          ) : null}
+        {/* 3. Panduan "Cara pakai" untuk pengguna baru */}
+        {showGuide ? <HowToUseGuide onDismiss={handleDismissGuide} /> : null}
 
-          <MotionPressable
-            onPress={() => {
-              if (recommendedArea) {
-                setSelectedTrendAreaId(recommendedArea.id);
-              }
-              router.navigate('/tren');
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`Situasi jam ${crowdSnapshot.hour} ${crowdSnapshot.level}, buka tren keramaian`}
-            style={[
-              styles.widgetCard,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.outlineVariant,
-              },
-              Shadows.card,
-            ]}
-          >
-            <View style={styles.widgetTop}>
-              <View
-                style={[
-                  styles.widgetBadge,
-                  { backgroundColor: crowdTone.bg },
-                ]}
+        {/* 4. Kartu "Saran untuk kamu" */}
+        <LinearGradient
+          colors={[...palette.glossyGradient]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.promoCard, Shadows.glossy]}
+        >
+          {/* Soft top-corner glass sheen */}
+          <LinearGradient
+            pointerEvents="none"
+            colors={[...palette.promoCard.cornerSheen]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0.78, y: 0.65 }}
+            style={StyleSheet.absoluteFill}
+          />
+
+          <View style={styles.promoTopRow}>
+            <View
+              style={[
+                styles.promoChip,
+                {
+                  backgroundColor: palette.promoCard.chipBg,
+                  borderColor: palette.promoCard.chipBorder,
+                },
+              ]}
+            >
+              <Text
+                style={[styles.promoChipText, { color: palette.promoCard.chipText }]}
               >
-                <MaterialIcons
-                  name="schedule"
-                  size={13}
-                  color={crowdTone.text}
-                  importantForAccessibility="no"
-                />
-                <Text
-                  style={[styles.widgetBadgeText, { color: crowdTone.text }]}
-                >
-                  {crowdSnapshot.level}
-                </Text>
-              </View>
+                Saran untuk kamu
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.promoIconCircle,
+                {
+                  backgroundColor: palette.promoCard.iconBg,
+                  borderColor: palette.promoCard.iconBorder,
+                },
+              ]}
+            >
               <MaterialIcons
-                name="bar-chart"
-                size={15}
-                color={palette.outline}
+                name={promoIconName}
+                size={18}
+                color={palette.promoCard.text}
                 importantForAccessibility="no"
               />
             </View>
-
-            <Text
-              numberOfLines={1}
-              style={[styles.widgetTitle, { color: palette.onSurface }]}
-            >
-              Jam {crowdSnapshot.hour} WITA
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={[styles.widgetSub, { color: palette.onSurfaceVariant }]}
-            >
-              Sepi pukul {crowdSnapshot.quietHour}
-            </Text>
-          </MotionPressable>
-        </View>
-
-        {/* Quick 2D/3D Campus Map Shortcut */}
-        <MotionPressable
-          onPress={() => router.navigate('/peta')}
-          accessibilityRole="button"
-          accessibilityLabel="Buka Peta 2D dan 3D Kampus"
-          style={[
-            styles.mapBanner,
-            {
-              backgroundColor: palette.surface,
-              borderColor: palette.outlineVariant,
-            },
-            Shadows.card,
-          ]}
-        >
-          <View style={[styles.mapIconBox, { backgroundColor: palette.primarySoft }]}>
-            <MaterialIcons
-              name="view-in-ar"
-              size={20}
-              color={palette.primary}
-              importantForAccessibility="no"
-            />
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.mapBannerTitle, { color: palette.onSurface }]}>
-              Peta Kampus 2D &amp; 3D
-            </Text>
-          </View>
-          <MaterialIcons
-            name="chevron-right"
-            size={20}
-            color={palette.outline}
-            importantForAccessibility="no"
-          />
-        </MotionPressable>
+
+          {recommendedArea ? (
+            <>
+              <View style={styles.promoBody}>
+                <Text
+                  style={[
+                    styles.promoSubtitle,
+                    { color: palette.promoCard.subtleText },
+                  ]}
+                >
+                  {recommendationSubtitle}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.promoAreaName, { color: palette.promoCard.text }]}
+                >
+                  {recommendedArea.name.replace('Parkiran ', '')}
+                  {vehicleFilter === 'all'
+                    ? ` · ${recommendedArea.vehicleLabel}`
+                    : ''}
+                </Text>
+                <View style={styles.promoSlotRow}>
+                  <Text
+                    style={[
+                      styles.promoSlotText,
+                      { color: palette.promoCard.text },
+                    ]}
+                  >
+                    {recommendedArea.availableSlots} tempat kosong dari{' '}
+                    {recommendedArea.totalSlots}
+                  </Text>
+                  <View
+                    style={[
+                      styles.promoStatusPill,
+                      {
+                        backgroundColor: palette.promoCard.statusGlassBg,
+                        borderColor: palette.promoCard.statusGlassBorder,
+                      },
+                    ]}
+                  >
+                    <MaterialIcons
+                      name={recommendedStatus.icon}
+                      size={12}
+                      color={palette.promoCard.text}
+                      importantForAccessibility="no"
+                    />
+                    <Text
+                      style={[
+                        styles.promoStatusText,
+                        { color: palette.promoCard.text },
+                      ]}
+                    >
+                      {recommendedArea.status === 'Hampir Penuh'
+                        ? 'Hampir penuh'
+                        : recommendedArea.status}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              <MotionPressable
+                scaleTo={0.97}
+                onPress={() => openAreaInMap(recommendedArea.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Lihat denah ${recommendedArea.name} ${recommendedArea.vehicleLabel}, ${recommendedArea.availableSlots} dari ${recommendedArea.totalSlots} tempat kosong`}
+                style={[
+                  styles.promoCtaBtn,
+                  {
+                    backgroundColor: palette.promoCard.ctaBg,
+                    borderColor: palette.promoCard.ctaBorder,
+                  },
+                ]}
+              >
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.promoCtaHighlight,
+                    { backgroundColor: palette.promoCard.ctaHighlight },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.promoCtaText,
+                    { color: palette.promoCard.ctaText },
+                  ]}
+                >
+                  Lihat denah
+                </Text>
+                <MaterialIcons
+                  name="chevron-right"
+                  size={18}
+                  color={palette.promoCard.ctaText}
+                  importantForAccessibility="no"
+                />
+              </MotionPressable>
+            </>
+          ) : (
+            <View style={styles.promoFullWrap}>
+              <Text
+                style={[styles.promoFullTitle, { color: palette.promoCard.text }]}
+              >
+                {emptyFullMessage}
+              </Text>
+              <Text
+                style={[
+                  styles.promoSubtitle,
+                  { color: palette.promoCard.subtleText },
+                ]}
+              >
+                Coba ganti filter kendaraan atau muat ulang beberapa saat lagi.
+              </Text>
+            </View>
+          )}
+        </LinearGradient>
 
         {syncStatus === 'cached' && (
           <StateBanner
             type="offline"
-            title={`Data offline (${lastUpdated})`}
-            actionLabel="Coba Lagi"
+            title={`Data terakhir (${witaLabel})`}
+            actionLabel="Coba lagi"
             onAction={handleRefresh}
           />
         )}
 
-        {/* Floating Liquid Glass Filter Capsule */}
-        <LiquidGlassSurface
-          elevated
-          isInteractive
-          showSpecularRim
-          borderRadius={Radius.full}
-          style={styles.tabFilterRow}
-        >
-          {(
-            [
-              { id: 'all', label: `Semua (${areas.length})` },
-              { id: 'motor', label: `Motor (${motorCount})` },
-              { id: 'mobil', label: `Mobil (${mobilCount})` },
-            ] as const
-          ).map((tab) => {
-            const active = filter === tab.id;
-            return (
-              <Pressable
-                key={tab.id}
-                onPress={() => setFilter(tab.id)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                style={[
-                  styles.tabFilterBtn,
-                  active && { backgroundColor: palette.primary },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.tabFilterText,
-                    {
-                      color: active ? '#FFFFFF' : palette.onSurfaceVariant,
-                      fontFamily: active ? FontFamily.bold : FontFamily.semiBold,
-                    },
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </LiquidGlassSurface>
+        {/* 5. Judul seksi daftar area */}
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: palette.onBackground }]}>
+            {sectionTitle}
+          </Text>
+          <Text
+            style={[styles.sectionUpdated, { color: palette.onSurfaceVariant }]}
+          >
+            Diperbarui {witaLabel}
+          </Text>
+        </View>
 
+        {/* 6. Daftar area */}
         {syncStatus === 'loading' || refreshing ? (
           <AreaGridSkeleton />
-        ) : visibleAreas.length === 0 ? (
+        ) : sortedAreas.length === 0 ? (
           <StateBanner
             type="empty"
-            title="Area kosong"
+            title="Tidak ada area untuk filter ini"
             actionLabel="Lihat Semua"
-            onAction={() => setFilter('all')}
+            onAction={() => setVehicleFilter('all')}
           />
         ) : (
-          <View style={styles.bentoGrid}>
-            {visibleAreas.map((area) => (
+          <View style={styles.areaList}>
+            {sortedAreas.map((area) => (
               <ParkingAreaCard
                 key={area.id}
                 area={area}
-                compact
-                onPress={() =>
-                  router.push({ pathname: '/area/[id]', params: { id: area.id } })
-                }
+                showVehicleSuffix={vehicleFilter === 'all'}
+                onPress={() => openAreaInMap(area.id)}
               />
             ))}
           </View>
         )}
       </View>
-    </ScrollView>
+
+      <DefaultVehicleModal
+        visible={showFirstTimeModal}
+        currentValue={defaultVehicle}
+        allowSkip
+        onSelect={(vehicle) => {
+          setDefaultVehicle(vehicle);
+        }}
+        onSkip={() => {
+          setDefaultVehicle('all');
+        }}
+        onClose={() => {}}
+      />
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { paddingBottom: 98 },
+  container: { flex: 1, position: 'relative' },
+  scrollView: { flex: 1, backgroundColor: 'transparent' },
+  content: { paddingBottom: 108 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.sm,
   },
-  titleCol: { flex: 1, gap: 2 },
+  titleCol: {
+    flex: 1,
+    gap: 2,
+  },
   greeting: {
     fontSize: 13,
     fontFamily: FontFamily.medium,
@@ -503,204 +695,163 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   iconActionBtn: {
-    width: TouchTarget.min - 2,
-    height: TouchTarget.min - 2,
-    borderRadius: 23,
+    width: 44,
+    height: 44,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
   main: {
     paddingHorizontal: Spacing.pageMargin,
     paddingTop: Spacing.sm,
-    gap: Spacing.md,
+    gap: Spacing.lg,
   },
-  heroCard: {
+  filterBar: {
+    width: '100%',
+    overflow: 'hidden',
+  },
+  filterInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: Spacing.xs,
+    position: 'relative',
+  },
+  slidingPillWrap: {
+    position: 'absolute',
+    top: Spacing.xs,
+    bottom: Spacing.xs,
+    left: Spacing.xs,
+    borderRadius: Radius.full,
+    overflow: 'hidden',
+  },
+  filterOption: {
+    flex: 1,
+    minHeight: TouchTarget.min - 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.sm,
+    zIndex: 1,
+  },
+  filterText: {
+    fontSize: 13,
+    fontFamily: FontFamily.bold,
+  },
+  promoCard: {
+    borderRadius: Radius.xl,
     padding: Spacing.lg + 2,
     gap: Spacing.md,
+    overflow: 'hidden',
+    position: 'relative',
   },
-  heroTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: Spacing.sm,
-  },
-  heroLabel: {
-    color: 'rgba(255, 255, 255, 0.88)',
-    fontSize: 12,
-    fontFamily: FontFamily.semiBold,
-  },
-  heroNumbers: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 6,
-  },
-  heroMain: {
-    color: '#FFFFFF',
-    fontSize: 38,
-    fontFamily: FontFamily.extraBold,
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -1,
-  },
-  heroSub: {
-    color: 'rgba(255, 255, 255, 0.86)',
-    fontSize: 14,
-    fontFamily: FontFamily.semiBold,
-    fontVariant: ['tabular-nums'],
-  },
-  heroRightCol: {
-    alignItems: 'flex-end',
-    gap: 6,
-  },
-  glassChip: {
+  promoTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
+    justifyContent: 'space-between',
+  },
+  promoChip: {
+    paddingHorizontal: Spacing.md,
     paddingVertical: 5,
     borderRadius: Radius.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.34)',
-    ...(Platform.OS === 'web'
-      ? ({
-          backdropFilter: 'blur(12px) saturate(165%)',
-          WebkitBackdropFilter: 'blur(12px) saturate(165%)',
-        } as ViewStyle)
-      : {}),
   },
-  pulseDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  glassChipText: {
-    color: '#FFFFFF',
-    fontSize: 11,
+  promoChipText: {
+    fontSize: 11.5,
     fontFamily: FontFamily.bold,
   },
-  heroTime: {
-    color: 'rgba(255, 255, 255, 0.9)',
-    fontSize: 11,
-    fontFamily: FontFamily.semiBold,
-    fontVariant: ['tabular-nums'],
-  },
-  heroFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  heroStatPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+  promoIconCircle: {
+    width: 34,
+    height: 34,
     borderRadius: Radius.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.28)',
-    ...(Platform.OS === 'web'
-      ? ({
-          backdropFilter: 'blur(12px) saturate(165%)',
-          WebkitBackdropFilter: 'blur(12px) saturate(165%)',
-        } as ViewStyle)
-      : {}),
-  },
-  heroStatText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontFamily: FontFamily.bold,
-    fontVariant: ['tabular-nums'],
-  },
-  widgetRow: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-  },
-  widgetCard: {
-    flex: 1,
-    borderRadius: Radius.xl,
-    borderWidth: 1,
-    padding: Spacing.md + 2,
-    gap: 6,
-  },
-  widgetTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 2,
-  },
-  widgetBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.full,
-  },
-  widgetBadgeText: {
-    fontSize: 10,
-    fontFamily: FontFamily.bold,
-  },
-  widgetTitle: {
-    fontSize: 14,
-    fontFamily: FontFamily.bold,
-    letterSpacing: -0.2,
-  },
-  widgetValue: {
-    fontSize: 13,
-    fontFamily: FontFamily.extraBold,
-    fontVariant: ['tabular-nums'],
-  },
-  widgetSub: {
-    fontSize: 12,
-    fontFamily: FontFamily.semiBold,
-    fontVariant: ['tabular-nums'],
-  },
-  mapBanner: {
-    borderRadius: Radius.xl,
-    borderWidth: 1,
-    padding: Spacing.md + 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  mapIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  mapBannerTitle: {
-    fontSize: 14,
-    fontFamily: FontFamily.bold,
+  promoBody: {
+    gap: 4,
   },
-  mapBannerSub: {
-    fontSize: 12,
+  promoSubtitle: {
+    fontSize: 12.5,
     fontFamily: FontFamily.medium,
   },
-  tabFilterRow: {
+  promoAreaName: {
+    fontSize: 24,
+    fontFamily: FontFamily.extraBold,
+    letterSpacing: -0.5,
+  },
+  promoSlotRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 4,
-    gap: 4,
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
     marginTop: 2,
   },
-  tabFilterBtn: {
-    flex: 1,
-    minHeight: 38,
+  promoSlotText: {
+    fontSize: 13,
+    fontFamily: FontFamily.semiBold,
+    fontVariant: ['tabular-nums'],
+  },
+  promoStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     borderRadius: Radius.full,
+    borderWidth: 1,
+  },
+  promoStatusText: {
+    fontSize: 11,
+    fontFamily: FontFamily.bold,
+  },
+  promoCtaBtn: {
+    minHeight: TouchTarget.min,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 10,
+    gap: 4,
+    marginTop: Spacing.xs,
+    overflow: 'hidden',
+    position: 'relative',
   },
-  tabFilterText: {
-    fontSize: 13,
+  promoCtaHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: 18,
+    right: 18,
+    height: 1,
   },
-  bentoGrid: {
+  promoCtaText: {
+    fontSize: 14,
+    fontFamily: FontFamily.bold,
+  },
+  promoFullWrap: {
+    gap: 4,
+    paddingVertical: Spacing.sm,
+  },
+  promoFullTitle: {
+    fontSize: 18,
+    fontFamily: FontFamily.bold,
+  },
+  sectionHeader: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
-    rowGap: Spacing.md,
+    gap: Spacing.sm,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontFamily: FontFamily.bold,
+  },
+  sectionUpdated: {
+    fontSize: 12,
+    fontFamily: FontFamily.medium,
+    fontVariant: ['tabular-nums'],
+  },
+  areaList: {
+    gap: Spacing.md,
   },
 });

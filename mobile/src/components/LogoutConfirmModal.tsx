@@ -1,6 +1,7 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { AppModal } from './AppModal';
 import { IconSize, Radius, Spacing, TouchTarget } from '../constants/theme';
 import { useApp } from '../context/AppContext';
 import { LiquidGlassSurface } from './LiquidGlassSurface';
@@ -22,7 +23,7 @@ export function LogoutConfirmModal({
   const fullTone = palette.status.full;
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       transparent
       animationType="fade"
@@ -113,7 +114,7 @@ export function LogoutConfirmModal({
           </View>
         </LiquidGlassSurface>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

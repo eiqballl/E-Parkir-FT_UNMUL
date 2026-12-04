@@ -1,10 +1,11 @@
 import { MaterialIcons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { GlassSegmentedControl } from '../../components/GlassSegmentedControl';
 import { GlossyHeader } from '../../components/GlossyHeader';
 import { GlossySurface } from '../../components/GlossySurface';
-import { LiquidGlassSurface } from '../../components/LiquidGlassSurface';
 import { LogoutConfirmModal } from '../../components/LogoutConfirmModal';
 import { MotionPressable } from '../../components/MotionPressable';
 import {
@@ -16,10 +17,18 @@ import {
   TouchTarget,
 } from '../../constants/theme';
 import { useApp } from '../../context/AppContext';
-import { ThemeMode } from '../../types/parking';
+import { ThemeMode, VehicleFilter } from '../../types/parking';
 
 export default function PengaturanScreen() {
-  const { user, palette, themeMode, setThemeMode, logout } = useApp();
+  const {
+    user,
+    palette,
+    themeMode,
+    setThemeMode,
+    defaultVehicle,
+    setDefaultVehicle,
+    logout,
+  } = useApp();
   const router = useRouter();
   const [logoutVisible, setLogoutVisible] = useState(false);
 
@@ -88,57 +97,73 @@ export default function PengaturanScreen() {
             Tampilan
           </Text>
 
-          <LiquidGlassSurface
-            elevated
-            isInteractive
-            showSpecularRim
-            borderRadius={Radius.full}
-            style={styles.themeGroup}
-          >
-            {(
-              [
-                { id: 'light', label: 'Terang', icon: 'light-mode' },
-                { id: 'dark', label: 'Gelap', icon: 'dark-mode' },
-                { id: 'system', label: 'Sistem', icon: null },
-              ] as {
-                id: ThemeMode;
-                label: string;
-                icon: 'light-mode' | 'dark-mode' | null;
-              }[]
-            ).map((opt) => {
-              const active = themeMode === opt.id;
-              return (
-                <Pressable
-                  key={opt.id}
-                  onPress={() => setThemeMode(opt.id)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: active }}
-                  accessibilityLabel={`Mode tampilan ${opt.label}`}
-                  style={[
-                    styles.themeBtn,
-                    active && { backgroundColor: palette.primary },
-                  ]}
-                >
-                  {opt.icon && (
-                    <MaterialIcons
-                      name={opt.icon}
-                      size={16}
-                      color={active ? '#FFFFFF' : palette.onSurfaceVariant}
-                      importantForAccessibility="no"
-                    />
-                  )}
-                  <Text
-                    style={[
-                      styles.themeText,
-                      { color: active ? '#FFFFFF' : palette.onSurfaceVariant },
-                    ]}
-                  >
-                    {opt.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </LiquidGlassSurface>
+          <GlassSegmentedControl<ThemeMode>
+            value={themeMode}
+            onChange={setThemeMode}
+            accessibilityRole="radio"
+            options={[
+              {
+                id: 'light',
+                label: 'Terang',
+                icon: 'light-mode',
+                accessibilityLabel: 'Mode tampilan Terang',
+              },
+              {
+                id: 'dark',
+                label: 'Gelap',
+                icon: 'dark-mode',
+                accessibilityLabel: 'Mode tampilan Gelap',
+              },
+              {
+                id: 'system',
+                label: 'Sistem',
+                icon: null,
+                accessibilityLabel: 'Mode tampilan Sistem',
+              },
+            ]}
+          />
+        </View>
+
+        {/* Kendaraan saya */}
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.outlineVariant,
+            },
+            Shadows.card,
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: palette.onSurface }]}>
+            Kendaraan saya
+          </Text>
+
+          <GlassSegmentedControl<VehicleFilter>
+            value={defaultVehicle}
+            onChange={setDefaultVehicle}
+            accessibilityRole="radio"
+            options={[
+              {
+                id: 'motor',
+                label: 'Motor',
+                icon: 'two-wheeler',
+                accessibilityLabel: 'Kendaraan default Motor',
+              },
+              {
+                id: 'mobil',
+                label: 'Mobil',
+                icon: 'directions-car',
+                accessibilityLabel: 'Kendaraan default Mobil',
+              },
+              {
+                id: 'all',
+                label: 'Semua',
+                icon: 'apps',
+                accessibilityLabel: 'Kendaraan default Semua',
+              },
+            ]}
+          />
         </View>
 
         {/* Bantuan dan Informasi */}
@@ -161,6 +186,46 @@ export default function PengaturanScreen() {
           >
             Bantuan dan Informasi
           </Text>
+
+          <MotionPressable
+            onPress={async () => {
+              await AsyncStorage.removeItem('eparkir.guideDismissed').catch(
+                () => {}
+              );
+              router.navigate('/');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Tampilkan panduan cara pakai di Beranda"
+            style={[
+              styles.menuRow,
+              { borderBottomColor: palette.outlineVariant },
+            ]}
+          >
+            <View style={styles.menuLeft}>
+              <View
+                style={[
+                  styles.menuIcon,
+                  { backgroundColor: palette.primarySoft },
+                ]}
+              >
+                <MaterialIcons
+                  name="help-outline"
+                  size={IconSize.md}
+                  color={palette.primary}
+                  importantForAccessibility="no"
+                />
+              </View>
+              <Text style={[styles.menuText, { color: palette.onSurface }]}>
+                Tampilkan cara pakai
+              </Text>
+            </View>
+            <MaterialIcons
+              name="chevron-right"
+              size={IconSize.md}
+              color={palette.outline}
+              importantForAccessibility="no"
+            />
+          </MotionPressable>
 
           <MotionPressable
             onPress={() => router.push('/pengaturan/pusat-bantuan')}
@@ -375,21 +440,6 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 15, fontFamily: FontFamily.bold },
   cardDesc: { fontSize: 13, fontFamily: FontFamily.regular, lineHeight: 18 },
-  themeGroup: {
-    flexDirection: 'row',
-    padding: 4,
-    gap: 4,
-  },
-  themeBtn: {
-    flex: 1,
-    minHeight: TouchTarget.min - 8,
-    borderRadius: Radius.full,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  themeText: { fontSize: 12, fontFamily: FontFamily.bold },
   menuRow: {
     minHeight: TouchTarget.min + 4,
     paddingVertical: 10,

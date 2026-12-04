@@ -31,7 +31,7 @@ import Svg, {
 import { FontFamily, Radius } from '../constants/theme';
 import { useApp } from '../context/AppContext';
 import { getStatusVisual } from '../data/parkingData';
-import { ParkingArea } from '../types/parking';
+import { ParkingArea, VehicleFilter } from '../types/parking';
 import { LiquidGlassSurface } from './LiquidGlassSurface';
 
 const MIN_ZOOM = 1;
@@ -42,6 +42,7 @@ interface CampusMap2DProps {
   areas: ParkingArea[];
   selectedAreaId: string;
   onSelectArea: (areaId: string) => void;
+  vehicleFilter?: VehicleFilter;
 }
 
 interface ZoneGeometry {
@@ -235,6 +236,7 @@ export function CampusMap2D({
   areas,
   selectedAreaId,
   onSelectArea,
+  vehicleFilter,
 }: CampusMap2DProps) {
   const { isDark, palette } = useApp();
   const reducedMotion = useReducedMotion();
@@ -488,25 +490,66 @@ export function CampusMap2D({
           : null,
       ]}
     >
-      {/* Floating Compass North Pill */}
-      <View
-        pointerEvents="none"
-        style={[
-          styles.compassPill,
-          {
-            backgroundColor: palette.tabGlassBg,
-            borderColor: palette.tabGlassBorder,
-          },
-          glassStyle,
-        ]}
-      >
-        <MaterialIcons
-          name="explore"
-          size={13}
-          color={palette.primary}
-          importantForAccessibility="no"
-        />
-        <Text style={[styles.compassText, { color: palette.onSurface }]}>U</Text>
+      {/* Floating Compass North Pill + Read-only Filter Chip */}
+      <View pointerEvents="none" style={styles.topLeftPills}>
+        <View
+          style={[
+            styles.compassPill,
+            {
+              backgroundColor: palette.tabGlassBg,
+              borderColor: palette.tabGlassBorder,
+            },
+            glassStyle,
+          ]}
+        >
+          <MaterialIcons
+            name="explore"
+            size={13}
+            color={palette.primary}
+            importantForAccessibility="no"
+          />
+          <Text style={[styles.compassText, { color: palette.onSurface }]}>U</Text>
+        </View>
+
+        {vehicleFilter ? (
+          <View
+            accessibilityLabel={`Filter aktif: ${
+              vehicleFilter === 'motor'
+                ? 'Motor'
+                : vehicleFilter === 'mobil'
+                  ? 'Mobil'
+                  : 'Semua'
+            }`}
+            style={[
+              styles.compassPill,
+              {
+                backgroundColor: palette.tabGlassBg,
+                borderColor: palette.tabGlassBorder,
+              },
+              glassStyle,
+            ]}
+          >
+            <MaterialIcons
+              name={
+                vehicleFilter === 'motor'
+                  ? 'two-wheeler'
+                  : vehicleFilter === 'mobil'
+                    ? 'directions-car'
+                    : 'apps'
+              }
+              size={13}
+              color={palette.primary}
+              importantForAccessibility="no"
+            />
+            <Text style={[styles.compassText, { color: palette.onSurface }]}>
+              {vehicleFilter === 'motor'
+                ? 'Motor'
+                : vehicleFilter === 'mobil'
+                  ? 'Mobil'
+                  : 'Semua'}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {/* Compact Color Legend Pill */}
@@ -991,11 +1034,16 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.bold,
     fontVariant: ['tabular-nums'],
   },
-  compassPill: {
+  topLeftPills: {
     position: 'absolute',
     top: 10,
     left: 10,
     zIndex: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  compassPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,

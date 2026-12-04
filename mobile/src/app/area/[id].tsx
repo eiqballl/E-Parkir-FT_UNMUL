@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlossyHeader } from '../../components/GlossyHeader';
 import { GlossySurface } from '../../components/GlossySurface';
 import { GlassBackButton } from '../../components/GlassBackButton';
+import { LotMap } from '../../components/LotMap';
 import { MotionPressable } from '../../components/MotionPressable';
 import { ShimmerBlock } from '../../components/ShimmerPlaceholder';
 import { SlotGrid } from '../../components/SlotGrid';
@@ -17,6 +18,7 @@ import {
   Spacing,
 } from '../../constants/theme';
 import { useApp } from '../../context/AppContext';
+import { getLotLayout, resolveLayoutSlots } from '../../data/lotLayouts';
 import { getStatusVisual } from '../../data/parkingData';
 import { eparkirApi } from '../../services/api';
 import { BlockSlot, ParkingArea } from '../../types/parking';
@@ -64,9 +66,19 @@ export default function DetailAreaScreen() {
     };
   }, [fallbackArea.id]);
 
-  const occupiedCount = Math.max(0, area.totalSlots - area.availableSlots);
   const statusVisual = getStatusVisual(area.status, palette);
   const allSlots = area.slots ?? [];
+  const lotLayout = getLotLayout(area.id);
+  const resolvedLotSlots = lotLayout
+    ? resolveLayoutSlots(lotLayout, allSlots)
+    : null;
+  const totalSlotsCount = resolvedLotSlots
+    ? resolvedLotSlots.length
+    : area.totalSlots;
+  const availableSlotsCount = resolvedLotSlots
+    ? resolvedLotSlots.filter((item) => !item.slot.occupied).length
+    : area.availableSlots;
+  const occupiedCount = Math.max(0, totalSlotsCount - availableSlotsCount);
   const displayedSlots = onlyAvailable
     ? allSlots.filter((s) => !s.occupied)
     : allSlots;
@@ -138,7 +150,7 @@ export default function DetailAreaScreen() {
             <Text
               style={[styles.metricValue, { color: palette.status.available.accent }]}
             >
-              {area.availableSlots}
+              {availableSlotsCount}
             </Text>
             <Text
               style={[styles.metricLabel, { color: palette.onSurfaceVariant }]}
@@ -164,7 +176,7 @@ export default function DetailAreaScreen() {
           </View>
           <View style={styles.metricCol}>
             <Text style={[styles.metricValue, { color: palette.onSurface }]}>
-              {area.totalSlots}
+              {totalSlotsCount}
             </Text>
             <Text
               style={[styles.metricLabel, { color: palette.onSurfaceVariant }]}
@@ -218,20 +230,35 @@ export default function DetailAreaScreen() {
                 style={[
                   styles.legendBox,
                   {
-                    backgroundColor: palette.surfaceContainerHighest,
-                    borderColor: palette.outlineVariant,
+                    backgroundColor: lotLayout
+                      ? palette.status.full.bg
+                      : palette.surfaceContainerHighest,
+                    borderColor: lotLayout
+                      ? palette.status.full.border
+                      : palette.outlineVariant,
                   },
                 ]}
               >
                 <MaterialIcons
                   name="close"
                   size={12}
-                  color={palette.onSurfaceVariant}
+                  color={
+                    lotLayout
+                      ? palette.status.full.text
+                      : palette.onSurfaceVariant
+                  }
                   importantForAccessibility="no"
                 />
               </View>
               <Text
-                style={[styles.legendText, { color: palette.onSurfaceVariant }]}
+                style={[
+                  styles.legendText,
+                  {
+                    color: lotLayout
+                      ? palette.onSurface
+                      : palette.onSurfaceVariant,
+                  },
+                ]}
               >
                 Terisi
               </Text>
@@ -319,7 +346,15 @@ export default function DetailAreaScreen() {
             </Text>
           </View>
 
-          {displayedSlots.length === 0 ? (
+          {lotLayout ? (
+            <LotMap
+              layout={lotLayout}
+              slots={allSlots}
+              selectedCode={selectedSlot?.code ?? null}
+              onlyAvailable={onlyAvailable}
+              onSelectSlot={setSelectedSlot}
+            />
+          ) : displayedSlots.length === 0 ? (
             <StateBanner
               type="empty"
               title="Tidak ada slot kosong di zona ini"
