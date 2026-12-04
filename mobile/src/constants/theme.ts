@@ -51,6 +51,14 @@ export const Colors = {
     glassBorder: 'rgba(255, 255, 255, 0.76)',
     tabGlassBg: 'rgba(255, 255, 255, 0.56)',
     tabGlassBorder: 'rgba(255, 255, 255, 0.86)',
+    tabPillGradient: [
+      'rgba(255, 126, 66, 0.24)',
+      'rgba(244, 98, 36, 0.14)',
+      'rgba(255, 242, 235, 0.28)',
+    ] as const,
+    tabPillBorder: 'rgba(244, 98, 36, 0.28)',
+    tabPillHighlight: 'rgba(255, 255, 255, 0.92)',
+    tabPillTint: 'rgba(244, 98, 36, 0.16)',
     status: {
       available: {
         bg: '#ECFDF3',
@@ -96,6 +104,14 @@ export const Colors = {
     glassBorder: 'rgba(255, 255, 255, 0.14)',
     tabGlassBg: 'rgba(20, 22, 28, 0.56)',
     tabGlassBorder: 'rgba(255, 255, 255, 0.24)',
+    tabPillGradient: [
+      'rgba(255, 138, 84, 0.28)',
+      'rgba(244, 98, 36, 0.18)',
+      'rgba(255, 255, 255, 0.08)',
+    ] as const,
+    tabPillBorder: 'rgba(255, 138, 84, 0.34)',
+    tabPillHighlight: 'rgba(255, 255, 255, 0.42)',
+    tabPillTint: 'rgba(255, 138, 84, 0.20)',
     status: {
       available: {
         bg: '#0D2B1D',

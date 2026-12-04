@@ -1,8 +1,10 @@
 import { MaterialIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Navigator } from 'expo-router';
 import { TabList, TabTrigger, Tabs } from 'expo-router/ui';
-import React, { ComponentRef, useEffect, useRef, useState } from 'react';
+import React, { ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
@@ -12,14 +14,19 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Extrapolation,
   SharedValue,
   interpolate,
+  runOnJS,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LiquidGlassSurface } from '../../components/LiquidGlassSurface';
@@ -215,12 +222,13 @@ function YouTubeTabButton({
 
 function SwipeableTabsShell() {
   const { state, navigation, descriptors } = Navigator.useContext();
-  const { isDark, palette } = useApp();
+  const { palette } = useApp();
   const { width: windowWidth } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState(0);
   const pageWidth = measuredWidth > 0 ? measuredWidth : windowWidth;
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
+  const [reduceTransparency, setReduceTransparency] = useState(false);
   const scrollRef = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
   const [barWidth, setBarWidth] = useState(0);
 
@@ -228,8 +236,25 @@ function SwipeableTabsShell() {
     (state.routes[state.index]?.name as TabRouteName | undefined) ?? 'index';
   const activeIndex = Math.max(0, TAB_ORDER.indexOf(focusedName));
   const scrollX = useSharedValue(activeIndex * pageWidth);
+  const pillIndex = useSharedValue(activeIndex);
+  const pillStretch = useSharedValue(0);
+  const dragStartIndex = useSharedValue(activeIndex);
+  const isPanningSV = useSharedValue(false);
+  const prevIndexRef = useRef(activeIndex);
   const isProgrammaticRef = useRef(false);
   const hasSyncedInitialRef = useRef(false);
+
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceTransparencyEnabled?.()
+      .then((enabled) => {
+        if (mounted) setReduceTransparency(Boolean(enabled));
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const innerBarWidth = Math.max(0, barWidth - 12);
   const tabWidth = innerBarWidth / TAB_ORDER.length;
@@ -279,22 +304,112 @@ function SwipeableTabsShell() {
     syncPageFromOffset(e.nativeEvent.contentOffset.x);
   };
 
+  const navigateToTabIndex = useCallback(
+    (targetIdx: number) => {
+      const clampedIdx = Math.max(0, Math.min(TAB_ORDER.length - 1, targetIdx));
+      const targetName = TAB_ORDER[clampedIdx];
+      if (targetName && clampedIdx !== activeIndex) {
+        navigation.navigate(targetName as never);
+      }
+    },
+    [activeIndex, navigation]
+  );
+
+  const clearPanningSoon = useCallback(() => {
+    setTimeout(() => {
+      isPanningSV.set(false);
+    }, 140);
+  }, [isPanningSV]);
+
+  const lensPanGesture = Gesture.Pan()
+    .activeOffsetX([-10, 10])
+    .failOffsetY([-12, 12])
+    .onStart(() => {
+      dragStartIndex.set(pillIndex.get());
+      isPanningSV.set(true);
+    })
+    .onUpdate((e) => {
+      if (tabWidth <= 0) return;
+      const nextPos = Math.max(
+        0,
+        Math.min(
+          TAB_ORDER.length - 1,
+          dragStartIndex.get() + e.translationX / tabWidth
+        )
+      );
+      pillIndex.set(nextPos);
+      if (!reducedMotion) {
+        pillStretch.set(Math.min(1, Math.abs(e.velocityX) / 900));
+      }
+    })
+    .onEnd((e) => {
+      const projected =
+        pillIndex.get() + Math.max(-0.35, Math.min(0.35, e.velocityX * 0.00025));
+      const targetIdx = Math.max(
+        0,
+        Math.min(TAB_ORDER.length - 1, Math.round(projected))
+      );
+
+      if (reducedMotion) {
+        pillIndex.set(targetIdx);
+        pillStretch.set(0);
+      } else {
+        pillIndex.set(
+          withSpring(targetIdx, {
+            damping: 16,
+            stiffness: 185,
+            mass: 0.85,
+          })
+        );
+        pillStretch.set(withSpring(0, { damping: 14, stiffness: 170 }));
+      }
+
+      runOnJS(navigateToTabIndex)(targetIdx);
+    })
+    .onFinalize(() => {
+      if (isPanningSV.get()) {
+        runOnJS(clearPanningSoon)();
+      }
+    });
+
+  useEffect(() => {
+    if (reducedMotion) {
+      prevIndexRef.current = activeIndex;
+      pillIndex.set(activeIndex);
+      pillStretch.set(0);
+      return;
+    }
+
+    if (prevIndexRef.current !== activeIndex) {
+      prevIndexRef.current = activeIndex;
+      pillIndex.set(
+        withSpring(activeIndex, {
+          damping: 16,
+          stiffness: 185,
+          mass: 0.85,
+        })
+      );
+      pillStretch.set(
+        withSequence(
+          withTiming(1, { duration: 110 }),
+          withSpring(0, { damping: 14, stiffness: 170 })
+        )
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeIndex, reducedMotion]);
+
   const indicatorStyle = useAnimatedStyle(() => {
-    if (pageWidth <= 0 || tabWidth <= 0) {
+    if (tabWidth <= 0) {
       return { opacity: 0 };
     }
-    const inputRange = [0, pageWidth, pageWidth * 2, pageWidth * 3];
-    const outputRange = [0, tabWidth, tabWidth * 2, tabWidth * 3];
-    const translateX = interpolate(
-      scrollX.value,
-      inputRange,
-      outputRange,
-      Extrapolation.CLAMP
-    );
+    const translateX = pillIndex.value * tabWidth;
+    const scaleX = 1 + pillStretch.value * 0.14;
+    const scaleY = 1 - pillStretch.value * 0.05;
     return {
       opacity: 1,
       width: tabWidth,
-      transform: [{ translateX }],
+      transform: [{ translateX }, { scaleX }, { scaleY }],
     };
   });
 
@@ -342,56 +457,83 @@ function SwipeableTabsShell() {
         pointerEvents="box-none"
         style={[styles.floatingDockWrap, { bottom: bottomFloat }]}
       >
-        <View
-          onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
-          style={styles.capsuleMeasureWrap}
-        >
-          <LiquidGlassSurface
-            elevated
-            isInteractive
-            showSpecularRim
-            borderRadius={30}
-            style={styles.capsuleShell}
+        <GestureDetector gesture={lensPanGesture}>
+          <View
+            onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
+            style={styles.capsuleMeasureWrap}
           >
-            {/* Gliding active Liquid Glass pill */}
-            <Animated.View
-              pointerEvents="none"
-              style={[styles.activePillTrack, indicatorStyle]}
+            <LiquidGlassSurface
+              elevated
+              isInteractive
+              showSpecularRim
+              borderRadius={30}
+              style={styles.capsuleShell}
             >
-              <View
-                style={[
-                  styles.activePill,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(255, 255, 255, 0.14)'
-                      : 'rgba(244, 98, 36, 0.14)',
-                    borderColor: isDark
-                      ? 'rgba(255, 255, 255, 0.22)'
-                      : 'rgba(244, 98, 36, 0.24)',
-                  },
-                ]}
-              />
-            </Animated.View>
+              {/* Gliding active Liquid Glass pill */}
+              <Animated.View
+                pointerEvents="none"
+                style={[styles.activePillTrack, indicatorStyle]}
+              >
+                <LiquidGlassSurface
+                  isInteractive
+                  tintColor={palette.tabPillTint}
+                  borderRadius={999}
+                  style={[
+                    styles.activePill,
+                    {
+                      borderColor: reduceTransparency
+                        ? palette.primary
+                        : palette.tabPillBorder,
+                    },
+                  ]}
+                >
+                  {reduceTransparency ? (
+                    <View
+                      pointerEvents="none"
+                      style={[
+                        StyleSheet.absoluteFill,
+                        { backgroundColor: palette.primarySoft },
+                      ]}
+                    />
+                  ) : (
+                    <LinearGradient
+                      colors={[...palette.tabPillGradient]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  )}
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      styles.activePillHighlight,
+                      { backgroundColor: palette.tabPillHighlight },
+                    ]}
+                  />
+                </LiquidGlassSurface>
+              </Animated.View>
 
-            <View style={styles.capsuleRow}>
-              {TAB_ORDER.map((name, idx) => (
-                <YouTubeTabButton
-                  key={name}
-                  index={idx}
-                  pageWidth={pageWidth}
-                  scrollX={scrollX}
-                  meta={TAB_META[name]}
-                  focused={activeIndex === idx}
-                  onPress={() => {
-                    if (idx !== activeIndex) {
-                      navigation.navigate(name as never);
-                    }
-                  }}
-                />
-              ))}
-            </View>
-          </LiquidGlassSurface>
-        </View>
+              <View style={styles.capsuleRow}>
+                {TAB_ORDER.map((name, idx) => (
+                  <YouTubeTabButton
+                    key={name}
+                    index={idx}
+                    pageWidth={pageWidth}
+                    scrollX={scrollX}
+                    meta={TAB_META[name]}
+                    focused={activeIndex === idx}
+                    onPress={() => {
+                      if (isPanningSV.get()) return;
+                      if (idx !== activeIndex) {
+                        navigation.navigate(name as never);
+                      }
+                    }}
+                  />
+                ))}
+              </View>
+            </LiquidGlassSurface>
+          </View>
+        </GestureDetector>
       </View>
     </View>
   );
@@ -440,6 +582,15 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 999,
     borderWidth: 1,
+    overflow: 'hidden',
+  },
+  activePillHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: 14,
+    right: 14,
+    height: 1,
+    opacity: 0.9,
   },
   capsuleRow: {
     height: '100%',
@@ -448,6 +599,7 @@ const styles = StyleSheet.create({
   },
   tabItem: {
     flex: 1,
+    minHeight: 44,
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',

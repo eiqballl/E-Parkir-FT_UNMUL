@@ -3,7 +3,6 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -19,6 +18,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+import { GlassSegmentedControl } from '../../components/GlassSegmentedControl';
 import { GlossyHeader } from '../../components/GlossyHeader';
 import { GlossySurface } from '../../components/GlossySurface';
 import { LiquidGlassSurface } from '../../components/LiquidGlassSurface';
@@ -413,47 +413,16 @@ export default function BerandaScreen() {
         )}
 
         {/* Floating Liquid Glass Filter Capsule */}
-        <LiquidGlassSurface
-          elevated
-          isInteractive
-          showSpecularRim
-          borderRadius={Radius.full}
+        <GlassSegmentedControl
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { id: 'all', label: `Semua (${areas.length})` },
+            { id: 'motor', label: `Motor (${motorCount})` },
+            { id: 'mobil', label: `Mobil (${mobilCount})` },
+          ]}
           style={styles.tabFilterRow}
-        >
-          {(
-            [
-              { id: 'all', label: `Semua (${areas.length})` },
-              { id: 'motor', label: `Motor (${motorCount})` },
-              { id: 'mobil', label: `Mobil (${mobilCount})` },
-            ] as const
-          ).map((tab) => {
-            const active = filter === tab.id;
-            return (
-              <Pressable
-                key={tab.id}
-                onPress={() => setFilter(tab.id)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                style={[
-                  styles.tabFilterBtn,
-                  active && { backgroundColor: palette.primary },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.tabFilterText,
-                    {
-                      color: active ? '#FFFFFF' : palette.onSurfaceVariant,
-                      fontFamily: active ? FontFamily.bold : FontFamily.semiBold,
-                    },
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </LiquidGlassSurface>
+        />
 
         {syncStatus === 'loading' || refreshing ? (
           <AreaGridSkeleton />
@@ -680,22 +649,7 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.medium,
   },
   tabFilterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 4,
-    gap: 4,
     marginTop: 2,
-  },
-  tabFilterBtn: {
-    flex: 1,
-    minHeight: 38,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-  },
-  tabFilterText: {
-    fontSize: 13,
   },
   bentoGrid: {
     flexDirection: 'row',

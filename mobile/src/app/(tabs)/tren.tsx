@@ -2,6 +2,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { GlassSegmentedControl } from '../../components/GlassSegmentedControl';
 import { GlossyHeader } from '../../components/GlossyHeader';
 import { GlossySurface } from '../../components/GlossySurface';
 import { LiquidGlassSurface } from '../../components/LiquidGlassSurface';
@@ -157,53 +158,20 @@ export default function TrenScreen() {
         </MotionPressable>
 
         {/* Floating Liquid Glass Day Selector (Sen–Min) */}
-        <LiquidGlassSurface
-          elevated
-          isInteractive
-          showSpecularRim
-          borderRadius={Radius.full}
-          style={styles.dayStrip}
-        >
-          {DAYS_OF_WEEK.map((day) => {
-            const active = selectedDay === day.code;
+        <GlassSegmentedControl<DayCode>
+          value={selectedDay}
+          onChange={setSelectedDay}
+          compact
+          options={DAYS_OF_WEEK.map((day) => {
             const isToday = day.code === timeCtx.dayCode;
-            return (
-              <Pressable
-                key={day.code}
-                onPress={() => setSelectedDay(day.code)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={`${day.fullName}${isToday ? ', hari ini' : ''}`}
-                style={[
-                  styles.dayBtn,
-                  active && { backgroundColor: palette.primary },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.dayText,
-                    {
-                      color: active ? '#FFFFFF' : palette.onSurfaceVariant,
-                      fontFamily: active ? FontFamily.bold : FontFamily.semiBold,
-                    },
-                  ]}
-                >
-                  {day.code}
-                </Text>
-                {isToday ? (
-                  <View
-                    style={[
-                      styles.todayDot,
-                      {
-                        backgroundColor: active ? '#FFFFFF' : palette.primary,
-                      },
-                    ]}
-                  />
-                ) : null}
-              </Pressable>
-            );
+            return {
+              id: day.code,
+              label: day.code,
+              badge: isToday,
+              accessibilityLabel: `${day.fullName}${isToday ? ', hari ini' : ''}`,
+            };
           })}
-        </LiquidGlassSurface>
+        />
 
         {usingFallback && !loadingTrend && (
           <StateBanner
@@ -495,21 +463,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   selectText: { fontSize: 14, fontFamily: FontFamily.bold },
-  dayStrip: {
-    flexDirection: 'row',
-    padding: 4,
-    gap: 2,
-  },
-  dayBtn: {
-    flex: 1,
-    minHeight: 40,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  dayText: { fontSize: 12 },
-  todayDot: { width: 4, height: 4, borderRadius: 2 },
   chartCard: {
     borderRadius: Radius.xl,
     borderWidth: 1,
