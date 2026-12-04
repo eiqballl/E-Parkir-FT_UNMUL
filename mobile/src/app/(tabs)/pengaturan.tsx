@@ -1,4 +1,5 @@
 import { MaterialIcons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -16,10 +17,18 @@ import {
   TouchTarget,
 } from '../../constants/theme';
 import { useApp } from '../../context/AppContext';
-import { ThemeMode } from '../../types/parking';
+import { ThemeMode, VehicleFilter } from '../../types/parking';
 
 export default function PengaturanScreen() {
-  const { user, palette, themeMode, setThemeMode, logout } = useApp();
+  const {
+    user,
+    palette,
+    themeMode,
+    setThemeMode,
+    defaultVehicle,
+    setDefaultVehicle,
+    logout,
+  } = useApp();
   const router = useRouter();
   const [logoutVisible, setLogoutVisible] = useState(false);
 
@@ -115,6 +124,48 @@ export default function PengaturanScreen() {
           />
         </View>
 
+        {/* Kendaraan saya */}
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.outlineVariant,
+            },
+            Shadows.card,
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: palette.onSurface }]}>
+            Kendaraan saya
+          </Text>
+
+          <GlassSegmentedControl<VehicleFilter>
+            value={defaultVehicle}
+            onChange={setDefaultVehicle}
+            accessibilityRole="radio"
+            options={[
+              {
+                id: 'motor',
+                label: 'Motor',
+                icon: 'two-wheeler',
+                accessibilityLabel: 'Kendaraan default Motor',
+              },
+              {
+                id: 'mobil',
+                label: 'Mobil',
+                icon: 'directions-car',
+                accessibilityLabel: 'Kendaraan default Mobil',
+              },
+              {
+                id: 'all',
+                label: 'Semua',
+                icon: 'apps',
+                accessibilityLabel: 'Kendaraan default Semua',
+              },
+            ]}
+          />
+        </View>
+
         {/* Bantuan dan Informasi */}
         <View
           style={[
@@ -135,6 +186,46 @@ export default function PengaturanScreen() {
           >
             Bantuan dan Informasi
           </Text>
+
+          <MotionPressable
+            onPress={async () => {
+              await AsyncStorage.removeItem('eparkir.guideDismissed').catch(
+                () => {}
+              );
+              router.navigate('/');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Tampilkan panduan cara pakai di Beranda"
+            style={[
+              styles.menuRow,
+              { borderBottomColor: palette.outlineVariant },
+            ]}
+          >
+            <View style={styles.menuLeft}>
+              <View
+                style={[
+                  styles.menuIcon,
+                  { backgroundColor: palette.primarySoft },
+                ]}
+              >
+                <MaterialIcons
+                  name="help-outline"
+                  size={IconSize.md}
+                  color={palette.primary}
+                  importantForAccessibility="no"
+                />
+              </View>
+              <Text style={[styles.menuText, { color: palette.onSurface }]}>
+                Tampilkan cara pakai
+              </Text>
+            </View>
+            <MaterialIcons
+              name="chevron-right"
+              size={IconSize.md}
+              color={palette.outline}
+              importantForAccessibility="no"
+            />
+          </MotionPressable>
 
           <MotionPressable
             onPress={() => router.push('/pengaturan/pusat-bantuan')}

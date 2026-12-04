@@ -1,4 +1,5 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -15,6 +16,8 @@ interface LiquidGlassSurfaceProps {
   style?: StyleProp<ViewStyle>;
   isInteractive?: boolean;
   tintColor?: string;
+  tint?: 'neutral' | 'orange';
+  intensity?: 'subtle' | 'regular' | 'strong';
   borderRadius?: number;
   showSpecularRim?: boolean;
   elevated?: boolean;
@@ -26,6 +29,8 @@ export function LiquidGlassSurface({
   style,
   isInteractive = false,
   tintColor,
+  tint = 'neutral',
+  intensity,
   borderRadius,
   showSpecularRim = false,
   elevated = false,
@@ -46,13 +51,21 @@ export function LiquidGlassSurface({
     };
   }, []);
 
-  const bgColor = reduceTransparency
+  const resolvedBgColor = reduceTransparency
     ? palette.surface
-    : variant === 'card'
-      ? palette.glassSurface
-      : palette.tabGlassBg;
+    : tint === 'orange'
+      ? palette.filterActiveGlass.gradient[0]
+      : intensity
+        ? palette.glassFill[intensity]
+        : variant === 'card'
+          ? palette.glassSurface
+          : palette.tabGlassBg;
   const borderColor =
-    variant === 'card' ? palette.glassBorder : palette.tabGlassBorder;
+    tint === 'orange'
+      ? palette.filterActiveGlass.border
+      : variant === 'card'
+        ? palette.glassBorder
+        : palette.tabGlassBorder;
 
   const specularNode = showSpecularRim ? (
     <View
@@ -60,9 +73,12 @@ export function LiquidGlassSurface({
       style={[
         styles.specularRim,
         {
-          backgroundColor: isDark
-            ? 'rgba(255, 255, 255, 0.22)'
-            : 'rgba(255, 255, 255, 0.92)',
+          backgroundColor:
+            tint === 'orange'
+              ? palette.filterActiveGlass.highlight
+              : isDark
+                ? 'rgba(255, 255, 255, 0.22)'
+                : 'rgba(255, 255, 255, 0.92)',
         },
       ]}
     />
@@ -92,7 +108,9 @@ export function LiquidGlassSurface({
         glassEffectStyle="regular"
         colorScheme={isDark ? 'dark' : 'light'}
         isInteractive={isInteractive}
-        tintColor={tintColor}
+        tintColor={
+          tintColor ?? (tint === 'orange' ? palette.primary : undefined)
+        }
         style={[
           borderRadius !== undefined ? { borderRadius } : null,
           elevationStyle,
@@ -109,14 +127,14 @@ export function LiquidGlassSurface({
     <View
       style={[
         {
-          backgroundColor: bgColor,
+          backgroundColor: resolvedBgColor,
           borderColor,
         },
         borderRadius !== undefined
           ? {
               borderRadius,
               borderWidth: 1,
-              ...(Platform.OS === 'web' ? { overflow: 'hidden' } : null),
+              overflow: 'hidden',
             }
           : null,
         elevationStyle,
@@ -124,6 +142,18 @@ export function LiquidGlassSurface({
         style,
       ]}
     >
+      {!reduceTransparency ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[...palette.glassHighlight]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 0.65 }}
+          style={[
+            StyleSheet.absoluteFill,
+            borderRadius !== undefined ? { borderRadius } : null,
+          ]}
+        />
+      ) : null}
       {specularNode}
       {children}
     </View>

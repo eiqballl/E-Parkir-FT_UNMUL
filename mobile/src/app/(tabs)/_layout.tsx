@@ -58,13 +58,13 @@ const TAB_META: Record<
     inactiveIcon: 'outlined-flag',
   },
   tren: {
-    label: 'Tren',
+    label: 'Jam sibuk',
     href: '/tren',
     activeIcon: 'bar-chart',
     inactiveIcon: 'insert-chart-outlined',
   },
   pengaturan: {
-    label: 'Saya',
+    label: 'Akun',
     href: '/pengaturan',
     activeIcon: 'person',
     inactiveIcon: 'person-outline',

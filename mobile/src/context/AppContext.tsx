@@ -10,6 +10,7 @@ import {
   SyncStatus,
   ThemeMode,
   UserSession,
+  VehicleFilter,
 } from '../types/parking';
 
 const PRODI_BY_NIM_PREFIX: Record<string, string> = {
@@ -37,6 +38,7 @@ const SESSION_KEY = 'eparkir_session';
 const THEME_KEY = 'eparkir_theme';
 const MAP_MODE_KEY = 'eparkir_map_mode';
 const ONBOARDING_KEY = 'eparkir_onboarding_done';
+const DEFAULT_VEHICLE_KEY = 'eparkir_default_vehicle';
 const CACHED_AREAS_KEY = 'eparkir_cached_areas';
 const CACHED_UPDATED_KEY = 'eparkir_cached_updated';
 
@@ -53,6 +55,13 @@ interface AppContextValue {
   palette: ThemePalette;
   selectedTrendAreaId: string;
   setSelectedTrendAreaId: (id: string) => void;
+  selectedMapAreaId: string;
+  setSelectedMapAreaId: (id: string) => void;
+  vehicleFilter: VehicleFilter;
+  setVehicleFilter: (filter: VehicleFilter) => void;
+  defaultVehicle: VehicleFilter;
+  hasChosenDefaultVehicle: boolean;
+  setDefaultVehicle: (vehicle: VehicleFilter) => void;
   setThemeMode: (mode: ThemeMode) => void;
   setMapMode: (mode: MapMode) => void;
   dismissOnboarding: () => void;
@@ -82,6 +91,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [mapMode, setMapModeState] = useState<MapMode>('2d');
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState(true);
   const [selectedTrendAreaId, setSelectedTrendAreaId] = useState('gedung-c-motor');
+  const [selectedMapAreaId, setSelectedMapAreaId] = useState('gedung-c-motor');
+  const [vehicleFilter, setVehicleFilter] = useState<VehicleFilter>('all');
+  const [defaultVehicle, setDefaultVehicleState] = useState<VehicleFilter>('all');
+  const [hasChosenDefaultVehicle, setHasChosenDefaultVehicle] = useState(false);
 
   const refreshAreas = useCallback(async () => {
     setSyncStatus((prev) => (prev === 'idle' ? 'loading' : prev));
@@ -109,6 +122,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           savedTheme,
           savedMapMode,
           savedOnboarding,
+          savedDefaultVehicle,
           savedAreas,
           savedUpdated,
         ] = await Promise.all([
@@ -116,6 +130,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           AsyncStorage.getItem(THEME_KEY),
           AsyncStorage.getItem(MAP_MODE_KEY),
           AsyncStorage.getItem(ONBOARDING_KEY),
+          AsyncStorage.getItem(DEFAULT_VEHICLE_KEY),
           AsyncStorage.getItem(CACHED_AREAS_KEY),
           AsyncStorage.getItem(CACHED_UPDATED_KEY),
         ]);
@@ -134,6 +149,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setMapModeState(savedMapMode);
         }
         setHasSeenOnboarding(savedOnboarding === '1');
+        if (
+          savedDefaultVehicle === 'motor' ||
+          savedDefaultVehicle === 'mobil' ||
+          savedDefaultVehicle === 'all'
+        ) {
+          setDefaultVehicleState(savedDefaultVehicle);
+          setVehicleFilter(savedDefaultVehicle);
+          setHasChosenDefaultVehicle(true);
+        }
         if (savedAreas) {
           const parsed = JSON.parse(savedAreas) as ParkingArea[];
           if (Array.isArray(parsed) && parsed.length > 0) {
@@ -156,6 +180,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const isDark =
     themeMode === 'dark' || (themeMode === 'system' && systemScheme === 'dark');
   const palette = isDark ? Colors.dark : Colors.light;
+
+  const setDefaultVehicle = (vehicle: VehicleFilter) => {
+    setDefaultVehicleState(vehicle);
+    setVehicleFilter(vehicle);
+    setHasChosenDefaultVehicle(true);
+    AsyncStorage.setItem(DEFAULT_VEHICLE_KEY, vehicle).catch(() => {});
+  };
 
   const setThemeMode = (mode: ThemeMode) => {
     setThemeModeState(mode);
@@ -216,6 +247,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         palette,
         selectedTrendAreaId,
         setSelectedTrendAreaId,
+        selectedMapAreaId,
+        setSelectedMapAreaId,
+        vehicleFilter,
+        setVehicleFilter,
+        defaultVehicle,
+        hasChosenDefaultVehicle,
+        setDefaultVehicle,
         setThemeMode,
         setMapMode,
         dismissOnboarding,

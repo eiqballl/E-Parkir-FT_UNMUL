@@ -1,10 +1,11 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { AppModal } from '../../components/AppModal';
 import { GlassSegmentedControl } from '../../components/GlassSegmentedControl';
 import { GlossyHeader } from '../../components/GlossyHeader';
 import { GlossySurface } from '../../components/GlossySurface';
+import { LiquidGlassBarChart } from '../../components/LiquidGlassBarChart';
 import { LiquidGlassSurface } from '../../components/LiquidGlassSurface';
 import { MotionPressable } from '../../components/MotionPressable';
 import { ChartSkeleton } from '../../components/ShimmerPlaceholder';
@@ -223,86 +224,30 @@ export default function TrenScreen() {
             </View>
           </View>
 
-          <View style={styles.barsWrap}>
-            {hourlyPoints.map((point, idx) => {
-              const active = idx === selectedHourIndex;
-              const tone = getCrowdTone(point.level);
-              return (
-                <Pressable
-                  key={point.hour}
-                  onPress={() => setSelectedHourIndex(idx)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={`Pukul ${point.hour}, keterisian ${point.pct} persen, ${point.level}${point.isCurrent ? ', jam sekarang' : ''}`}
-                  style={styles.barColumn}
+          <LiquidGlassBarChart
+            points={hourlyPoints}
+            selectedIndex={selectedHourIndex}
+            onSelectIndex={setSelectedHourIndex}
+            animationKey={`${selectedArea.id}:${selectedDay}`}
+          />
+
+          <View style={styles.legendRow}>
+            {[
+              { label: 'Sepi', color: palette.status.available.accent },
+              { label: 'Sedang', color: palette.status.warning.accent },
+              { label: 'Ramai', color: palette.status.full.accent },
+            ].map((item) => (
+              <View key={item.label} style={styles.legendItem}>
+                <View
+                  style={[styles.legendDot, { backgroundColor: item.color }]}
+                />
+                <Text
+                  style={[styles.legendText, { color: palette.onSurfaceVariant }]}
                 >
-                  {active ? (
-                    <View
-                      style={[
-                        styles.floatingTooltip,
-                        { backgroundColor: palette.onBackground },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.tooltipText,
-                          { color: palette.background },
-                        ]}
-                      >
-                        {point.pct}%
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  <View
-                    style={[
-                      styles.barTrack,
-                      { backgroundColor: palette.surfaceContainerHighest },
-                    ]}
-                  >
-                    {active ? (
-                      <LinearGradient
-                        colors={[...palette.glossyGradient]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 0, y: 1 }}
-                        style={[
-                          styles.barCapsule,
-                          { height: `${Math.max(point.pct, 12)}%` },
-                        ]}
-                      />
-                    ) : (
-                      <View
-                        style={[
-                          styles.barCapsule,
-                          {
-                            height: `${Math.max(point.pct, 12)}%`,
-                            backgroundColor: tone.accent,
-                            opacity: 0.42,
-                          },
-                        ]}
-                      />
-                    )}
-                  </View>
-
-                  <Text
-                    style={[
-                      styles.axisText,
-                      {
-                        color: active
-                          ? palette.primary
-                          : palette.onSurfaceVariant,
-                        fontFamily:
-                          active || point.isCurrent
-                            ? FontFamily.bold
-                            : FontFamily.medium,
-                      },
-                    ]}
-                  >
-                    {point.axisLabel}
-                  </Text>
-                </Pressable>
-              );
-            })}
+                  {item.label}
+                </Text>
+              </View>
+            ))}
           </View>
         </View>
         )}
@@ -353,7 +298,7 @@ export default function TrenScreen() {
       </View>
 
       {/* Area Picker Modal */}
-      <Modal
+      <AppModal
         visible={pickerVisible}
         transparent
         animationType="fade"
@@ -427,7 +372,7 @@ export default function TrenScreen() {
             })}
           </LiquidGlassSurface>
         </View>
-      </Modal>
+      </AppModal>
     </ScrollView>
   );
 }
@@ -490,48 +435,6 @@ const styles = StyleSheet.create({
   statusPillText: {
     fontSize: 11,
     fontFamily: FontFamily.bold,
-    fontVariant: ['tabular-nums'],
-  },
-  barsWrap: {
-    height: 188,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: Spacing.sm,
-    paddingTop: 26,
-  },
-  barColumn: {
-    flex: 1,
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 8,
-  },
-  floatingTooltip: {
-    position: 'absolute',
-    top: 0,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: Radius.full,
-    zIndex: 2,
-  },
-  tooltipText: {
-    fontSize: 10,
-    fontFamily: FontFamily.bold,
-    fontVariant: ['tabular-nums'],
-  },
-  barTrack: {
-    width: 14,
-    flex: 1,
-    borderRadius: Radius.full,
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
-  },
-  barCapsule: {
-    width: '100%',
-    borderRadius: Radius.full,
-  },
-  axisText: {
-    fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
   legendRow: {
