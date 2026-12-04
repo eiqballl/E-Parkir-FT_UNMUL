@@ -5,6 +5,7 @@ import React, { ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   NativeScrollEvent,
   NativeSyntheticEvent,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -22,7 +23,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LiquidGlassSurface } from '../../components/LiquidGlassSurface';
-import { FontFamily, Radius } from '../../constants/theme';
+import { FontFamily } from '../../constants/theme';
 import { useApp } from '../../context/AppContext';
 
 const TAB_ORDER = ['index', 'peta', 'tren', 'pengaturan'] as const;
@@ -33,13 +34,34 @@ const TAB_META: Record<
   {
     label: string;
     href: '/' | '/peta' | '/tren' | '/pengaturan';
-    icon: keyof typeof MaterialIcons.glyphMap;
+    activeIcon: keyof typeof MaterialIcons.glyphMap;
+    inactiveIcon: keyof typeof MaterialIcons.glyphMap;
   }
 > = {
-  index: { label: 'Beranda', href: '/', icon: 'home-filled' },
-  peta: { label: 'Peta', href: '/peta', icon: 'map' },
-  tren: { label: 'Tren', href: '/tren', icon: 'bar-chart' },
-  pengaturan: { label: 'Pengaturan', href: '/pengaturan', icon: 'settings' },
+  index: {
+    label: 'Beranda',
+    href: '/',
+    activeIcon: 'home-filled',
+    inactiveIcon: 'home',
+  },
+  peta: {
+    label: 'Peta',
+    href: '/peta',
+    activeIcon: 'map',
+    inactiveIcon: 'outlined-flag',
+  },
+  tren: {
+    label: 'Tren',
+    href: '/tren',
+    activeIcon: 'bar-chart',
+    inactiveIcon: 'insert-chart-outlined',
+  },
+  pengaturan: {
+    label: 'Saya',
+    href: '/pengaturan',
+    activeIcon: 'person',
+    inactiveIcon: 'person-outline',
+  },
 };
 
 function AnimatedTabPage({
@@ -65,13 +87,13 @@ function AnimatedTabPage({
     const scale = interpolate(
       scrollX.value,
       inputRange,
-      [0.955, 1, 0.955],
+      [0.96, 1, 0.96],
       Extrapolation.CLAMP
     );
     const opacity = interpolate(
       scrollX.value,
       inputRange,
-      [0.74, 1, 0.74],
+      [0.78, 1, 0.78],
       Extrapolation.CLAMP
     );
     return {
@@ -87,7 +109,7 @@ function AnimatedTabPage({
   );
 }
 
-function AnimatedTabButton({
+function YouTubeTabButton({
   index,
   pageWidth,
   scrollX,
@@ -98,7 +120,11 @@ function AnimatedTabButton({
   index: number;
   pageWidth: number;
   scrollX: SharedValue<number>;
-  meta: { label: string; icon: keyof typeof MaterialIcons.glyphMap };
+  meta: {
+    label: string;
+    activeIcon: keyof typeof MaterialIcons.glyphMap;
+    inactiveIcon: keyof typeof MaterialIcons.glyphMap;
+  };
   focused: boolean;
   onPress: () => void;
 }) {
@@ -150,8 +176,8 @@ function AnimatedTabButton({
     >
       <Animated.View style={[styles.tabLayer, inactiveLayerStyle]}>
         <MaterialIcons
-          name={meta.icon}
-          size={22}
+          name={meta.inactiveIcon}
+          size={23}
           color={palette.onSurfaceVariant}
           importantForAccessibility="no"
         />
@@ -168,8 +194,8 @@ function AnimatedTabButton({
 
       <Animated.View style={[styles.tabLayer, activeLayerStyle]}>
         <MaterialIcons
-          name={meta.icon}
-          size={22}
+          name={meta.activeIcon}
+          size={23}
           color={palette.primary}
           importantForAccessibility="no"
         />
@@ -189,8 +215,10 @@ function AnimatedTabButton({
 
 function SwipeableTabsShell() {
   const { state, navigation, descriptors } = Navigator.useContext();
-  const { palette } = useApp();
-  const { width: pageWidth } = useWindowDimensions();
+  const { isDark, palette } = useApp();
+  const { width: windowWidth } = useWindowDimensions();
+  const [measuredWidth, setMeasuredWidth] = useState(0);
+  const pageWidth = measuredWidth > 0 ? measuredWidth : windowWidth;
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const scrollRef = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
@@ -201,16 +229,34 @@ function SwipeableTabsShell() {
   const activeIndex = Math.max(0, TAB_ORDER.indexOf(focusedName));
   const scrollX = useSharedValue(activeIndex * pageWidth);
   const isProgrammaticRef = useRef(false);
+  const hasSyncedInitialRef = useRef(false);
 
   const innerBarWidth = Math.max(0, barWidth - 12);
   const tabWidth = innerBarWidth / TAB_ORDER.length;
-  const bottomOffset = Math.max(insets.bottom, 12);
+  const bottomFloat =
+    Platform.OS === 'web' ? 16 : Math.max(insets.bottom + 8, 16);
+
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollX.value = event.contentOffset.x;
+    },
+  });
 
   useEffect(() => {
     if (pageWidth <= 0) return;
+    const targetX = activeIndex * pageWidth;
+    if (!hasSyncedInitialRef.current) {
+      hasSyncedInitialRef.current = true;
+      scrollRef.current?.scrollTo({
+        x: targetX,
+        animated: false,
+      });
+      return;
+    }
+
     isProgrammaticRef.current = true;
     scrollRef.current?.scrollTo({
-      x: activeIndex * pageWidth,
+      x: targetX,
       animated: !reducedMotion,
     });
     const timer = setTimeout(() => {
@@ -218,12 +264,6 @@ function SwipeableTabsShell() {
     }, 360);
     return () => clearTimeout(timer);
   }, [activeIndex, pageWidth, reducedMotion]);
-
-  const scrollHandler = useAnimatedScrollHandler({
-    onScroll: (event) => {
-      scrollX.value = event.contentOffset.x;
-    },
-  });
 
   const syncPageFromOffset = (offsetX: number) => {
     if (isProgrammaticRef.current || pageWidth <= 0) return;
@@ -259,7 +299,13 @@ function SwipeableTabsShell() {
   });
 
   return (
-    <View style={[styles.root, { backgroundColor: palette.background }]}>
+    <View
+      onLayout={(e) => {
+        const w = Math.round(e.nativeEvent.layout.width);
+        if (w > 0 && w !== measuredWidth) setMeasuredWidth(w);
+      }}
+      style={[styles.root, { backgroundColor: palette.background }]}
+    >
       <Animated.ScrollView
         ref={scrollRef}
         horizontal
@@ -291,49 +337,59 @@ function SwipeableTabsShell() {
         })}
       </Animated.ScrollView>
 
-      {/* Floating Liquid Glass Bottom Tab Bar */}
+      {/* Floating YouTube-Style Liquid Glass Capsule Bar */}
       <View
         pointerEvents="box-none"
-        style={[styles.tabBarOuter, { bottom: bottomOffset }]}
+        style={[styles.floatingDockWrap, { bottom: bottomFloat }]}
       >
         <View
           onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
-          style={styles.tabBarShadow}
+          style={styles.capsuleMeasureWrap}
         >
           <LiquidGlassSurface
+            elevated
             isInteractive
-            style={[
-              styles.tabBarGlass,
-              { borderColor: palette.tabGlassBorder },
-            ]}
+            showSpecularRim
+            borderRadius={30}
+            style={styles.capsuleShell}
           >
+            {/* Gliding active Liquid Glass pill */}
             <Animated.View
               pointerEvents="none"
-              style={[
-                styles.activeIndicator,
-                {
-                  backgroundColor: palette.primarySoft,
-                  borderColor: palette.surfaceContainerHigh,
-                },
-                indicatorStyle,
-              ]}
-            />
-
-            {TAB_ORDER.map((name, idx) => (
-              <AnimatedTabButton
-                key={name}
-                index={idx}
-                pageWidth={pageWidth}
-                scrollX={scrollX}
-                meta={TAB_META[name]}
-                focused={activeIndex === idx}
-                onPress={() => {
-                  if (idx !== activeIndex) {
-                    navigation.navigate(name as never);
-                  }
-                }}
+              style={[styles.activePillTrack, indicatorStyle]}
+            >
+              <View
+                style={[
+                  styles.activePill,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(255, 255, 255, 0.14)'
+                      : 'rgba(244, 98, 36, 0.14)',
+                    borderColor: isDark
+                      ? 'rgba(255, 255, 255, 0.22)'
+                      : 'rgba(244, 98, 36, 0.24)',
+                  },
+                ]}
               />
-            ))}
+            </Animated.View>
+
+            <View style={styles.capsuleRow}>
+              {TAB_ORDER.map((name, idx) => (
+                <YouTubeTabButton
+                  key={name}
+                  index={idx}
+                  pageWidth={pageWidth}
+                  scrollX={scrollX}
+                  meta={TAB_META[name]}
+                  focused={activeIndex === idx}
+                  onPress={() => {
+                    if (idx !== activeIndex) {
+                      navigation.navigate(name as never);
+                    }
+                  }}
+                />
+              ))}
+            </View>
           </LiquidGlassSurface>
         </View>
       </View>
@@ -355,40 +411,40 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  root: { flex: 1, position: 'relative' },
   pager: { flex: 1 },
-  tabBarOuter: {
+  floatingDockWrap: {
     position: 'absolute',
     left: 16,
     right: 16,
-    alignItems: 'center',
+    zIndex: 25,
   },
-  tabBarShadow: {
+  capsuleMeasureWrap: {
     width: '100%',
-    maxWidth: 460,
-    borderRadius: Radius.full,
-    shadowColor: '#0F172A',
-    shadowOpacity: 0.12,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
   },
-  tabBarGlass: {
-    height: 66,
-    borderRadius: Radius.full,
-    borderWidth: 1,
+  capsuleShell: {
+    height: 60,
+    position: 'relative',
     paddingHorizontal: 6,
+    justifyContent: 'center',
+  },
+  activePillTrack: {
+    position: 'absolute',
+    top: 5,
+    bottom: 5,
+    left: 6,
+    paddingHorizontal: 2,
+    justifyContent: 'center',
+  },
+  activePill: {
+    flex: 1,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  capsuleRow: {
+    height: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    overflow: 'hidden',
-  },
-  activeIndicator: {
-    position: 'absolute',
-    left: 6,
-    top: 6,
-    bottom: 6,
-    borderRadius: Radius.full,
-    borderWidth: 1,
   },
   tabItem: {
     flex: 1,
@@ -401,9 +457,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 2,
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 10,
+    letterSpacing: 0.1,
   },
 });

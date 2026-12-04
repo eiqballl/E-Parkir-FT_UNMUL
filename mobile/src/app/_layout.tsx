@@ -13,6 +13,7 @@ import React, { useEffect } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { PhonePreviewShell } from '../components/PhonePreviewShell';
 import { AppProvider, useApp } from '../context/AppContext';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -81,7 +82,7 @@ function RootNavigator() {
   }
 
   return (
-    <>
+    <PhonePreviewShell>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -98,7 +99,7 @@ function RootNavigator() {
         <Stack.Screen name="pengaturan/hubungi-admin" />
         <Stack.Screen name="pengaturan/tentang" />
       </Stack>
-    </>
+    </PhonePreviewShell>
   );
 }
 

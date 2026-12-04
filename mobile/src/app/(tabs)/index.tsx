@@ -2,18 +2,29 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  ViewStyle,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import { GlossyHeader } from '../../components/GlossyHeader';
 import { GlossySurface } from '../../components/GlossySurface';
+import { LiquidGlassSurface } from '../../components/LiquidGlassSurface';
 import { MotionPressable } from '../../components/MotionPressable';
 import { ParkingAreaCard } from '../../components/ParkingAreaCard';
+import { AreaGridSkeleton } from '../../components/ShimmerPlaceholder';
 import { StateBanner } from '../../components/StateBanner';
 import {
   FontFamily,
@@ -43,9 +54,10 @@ export default function BerandaScreen() {
     setSelectedTrendAreaId,
   } = useApp();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const [filter, setFilter] = useState<VehicleFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
+  const spinDeg = useSharedValue(0);
 
   useFocusEffect(
     useCallback(() => {
@@ -106,18 +118,30 @@ export default function BerandaScreen() {
 
   const handleRefresh = async () => {
     setRefreshing(true);
+    if (!reducedMotion) {
+      spinDeg.set(0);
+      spinDeg.set(
+        withRepeat(
+          withTiming(360, { duration: 750, easing: Easing.linear }),
+          -1,
+          false
+        )
+      );
+    }
     await refreshAreas();
+    spinDeg.set(0);
     setRefreshing(false);
   };
+
+  const refreshIconStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${spinDeg.value}deg` }],
+  }));
 
   return (
     <ScrollView
       showsVerticalScrollIndicator={false}
       style={[styles.container, { backgroundColor: palette.background }]}
-      contentContainerStyle={[
-        styles.content,
-        { paddingBottom: Math.max(insets.bottom + 104, 120) },
-      ]}
+      contentContainerStyle={styles.content}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -143,19 +167,24 @@ export default function BerandaScreen() {
             accessibilityLabel="Muat ulang data slot"
             style={[
               styles.iconActionBtn,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.outlineVariant,
-              },
+              { overflow: 'hidden' },
               Shadows.card,
             ]}
           >
-            <MaterialIcons
-              name="refresh"
-              size={IconSize.md}
-              color={palette.primary}
-              importantForAccessibility="no"
+            <LiquidGlassSurface
+              isInteractive
+              showSpecularRim
+              borderRadius={22}
+              style={StyleSheet.absoluteFill}
             />
+            <Animated.View style={refreshIconStyle}>
+              <MaterialIcons
+                name="refresh"
+                size={IconSize.md}
+                color={palette.primary}
+                importantForAccessibility="no"
+              />
+            </Animated.View>
           </MotionPressable>
         </View>
       </GlossyHeader>
@@ -284,7 +313,7 @@ export default function BerandaScreen() {
               if (recommendedArea) {
                 setSelectedTrendAreaId(recommendedArea.id);
               }
-              router.push('/tren');
+              router.navigate('/tren');
             }}
             accessibilityRole="button"
             accessibilityLabel={`Situasi jam ${crowdSnapshot.hour} ${crowdSnapshot.level}, buka tren keramaian`}
@@ -341,7 +370,7 @@ export default function BerandaScreen() {
 
         {/* Quick 2D/3D Campus Map Shortcut */}
         <MotionPressable
-          onPress={() => router.push('/peta')}
+          onPress={() => router.navigate('/peta')}
           accessibilityRole="button"
           accessibilityLabel="Buka Peta 2D dan 3D Kampus"
           style={[
@@ -365,11 +394,6 @@ export default function BerandaScreen() {
             <Text style={[styles.mapBannerTitle, { color: palette.onSurface }]}>
               Peta Kampus 2D &amp; 3D
             </Text>
-            <Text
-              style={[styles.mapBannerSub, { color: palette.onSurfaceVariant }]}
-            >
-              Lihat posisi Masjaya, Gedung C &amp; D
-            </Text>
           </View>
           <MaterialIcons
             name="chevron-right"
@@ -378,10 +402,6 @@ export default function BerandaScreen() {
             importantForAccessibility="no"
           />
         </MotionPressable>
-
-        {syncStatus === 'loading' && (
-          <StateBanner type="loading" title="Menyegarkan slot..." />
-        )}
 
         {syncStatus === 'cached' && (
           <StateBanner
@@ -392,8 +412,14 @@ export default function BerandaScreen() {
           />
         )}
 
-        {/* Underline Filter Tabs */}
-        <View style={styles.tabFilterRow}>
+        {/* Floating Liquid Glass Filter Capsule */}
+        <LiquidGlassSurface
+          elevated
+          isInteractive
+          showSpecularRim
+          borderRadius={Radius.full}
+          style={styles.tabFilterRow}
+        >
           {(
             [
               { id: 'all', label: `Semua (${areas.length})` },
@@ -408,33 +434,30 @@ export default function BerandaScreen() {
                 onPress={() => setFilter(tab.id)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
-                style={styles.tabFilterBtn}
+                style={[
+                  styles.tabFilterBtn,
+                  active && { backgroundColor: palette.primary },
+                ]}
               >
                 <Text
                   style={[
                     styles.tabFilterText,
                     {
-                      color: active ? palette.onBackground : palette.onSurfaceVariant,
-                      fontFamily: active ? FontFamily.bold : FontFamily.medium,
+                      color: active ? '#FFFFFF' : palette.onSurfaceVariant,
+                      fontFamily: active ? FontFamily.bold : FontFamily.semiBold,
                     },
                   ]}
                 >
                   {tab.label}
                 </Text>
-                <View
-                  style={[
-                    styles.tabDot,
-                    {
-                      backgroundColor: active ? palette.primary : 'transparent',
-                    },
-                  ]}
-                />
               </Pressable>
             );
           })}
-        </View>
+        </LiquidGlassSurface>
 
-        {visibleAreas.length === 0 ? (
+        {syncStatus === 'loading' || refreshing ? (
+          <AreaGridSkeleton />
+        ) : visibleAreas.length === 0 ? (
           <StateBanner
             type="empty"
             title="Area kosong"
@@ -462,7 +485,7 @@ export default function BerandaScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { paddingBottom: 120 },
+  content: { paddingBottom: 98 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -483,7 +506,6 @@ const styles = StyleSheet.create({
     width: TouchTarget.min - 2,
     height: TouchTarget.min - 2,
     borderRadius: 23,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -536,7 +558,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radius.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.34)',
+    ...(Platform.OS === 'web'
+      ? ({
+          backdropFilter: 'blur(12px) saturate(165%)',
+          WebkitBackdropFilter: 'blur(12px) saturate(165%)',
+        } as ViewStyle)
+      : {}),
   },
   pulseDot: {
     width: 7,
@@ -566,7 +596,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: Radius.full,
-    backgroundColor: 'rgba(15, 23, 42, 0.18)',
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+    ...(Platform.OS === 'web'
+      ? ({
+          backdropFilter: 'blur(12px) saturate(165%)',
+          WebkitBackdropFilter: 'blur(12px) saturate(165%)',
+        } as ViewStyle)
+      : {}),
   },
   heroStatText: {
     color: '#FFFFFF',
@@ -644,23 +682,20 @@ const styles = StyleSheet.create({
   tabFilterRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.lg,
-    paddingHorizontal: 4,
+    padding: 4,
+    gap: 4,
     marginTop: 2,
   },
   tabFilterBtn: {
+    flex: 1,
     minHeight: 38,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    paddingHorizontal: 10,
   },
   tabFilterText: {
-    fontSize: 14,
-  },
-  tabDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    fontSize: 13,
   },
   bentoGrid: {
     flexDirection: 'row',

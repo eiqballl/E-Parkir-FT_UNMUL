@@ -2,9 +2,9 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlossyHeader } from '../../components/GlossyHeader';
 import { GlossySurface } from '../../components/GlossySurface';
+import { LiquidGlassSurface } from '../../components/LiquidGlassSurface';
 import { LogoutConfirmModal } from '../../components/LogoutConfirmModal';
 import { MotionPressable } from '../../components/MotionPressable';
 import {
@@ -21,7 +21,6 @@ import { ThemeMode } from '../../types/parking';
 export default function PengaturanScreen() {
   const { user, palette, themeMode, setThemeMode, logout } = useApp();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const [logoutVisible, setLogoutVisible] = useState(false);
 
   const handleConfirmLogout = async () => {
@@ -34,10 +33,7 @@ export default function PengaturanScreen() {
     <ScrollView
       showsVerticalScrollIndicator={false}
       style={[styles.container, { backgroundColor: palette.background }]}
-      contentContainerStyle={[
-        styles.content,
-        { paddingBottom: Math.max(insets.bottom + 104, 120) },
-      ]}
+      contentContainerStyle={styles.content}
     >
       <GlossyHeader>
         <Text style={[styles.headerLabel, { color: palette.onSurfaceVariant }]}>
@@ -73,7 +69,7 @@ export default function PengaturanScreen() {
             {user?.name ?? 'Mahasiswa Unmul'}
           </Text>
           <Text style={[styles.nimText, { color: palette.onSurfaceVariant }]}>
-            NIM {user?.nim ?? '-'} · {user?.faculty ?? 'Fakultas Teknik'}
+            NIM {user?.nim ?? '-'} · {user?.faculty ?? 'Informatika · Fakultas Teknik'}
           </Text>
         </View>
 
@@ -92,14 +88,12 @@ export default function PengaturanScreen() {
             Tampilan
           </Text>
 
-          <View
-            style={[
-              styles.themeGroup,
-              {
-                backgroundColor: palette.surfaceContainerHighest,
-                borderColor: palette.outlineVariant,
-              },
-            ]}
+          <LiquidGlassSurface
+            elevated
+            isInteractive
+            showSpecularRim
+            borderRadius={Radius.full}
+            style={styles.themeGroup}
           >
             {(
               [
@@ -144,7 +138,7 @@ export default function PengaturanScreen() {
                 </Pressable>
               );
             })}
-          </View>
+          </LiquidGlassSurface>
         </View>
 
         {/* Bantuan dan Informasi */}
@@ -339,7 +333,7 @@ export default function PengaturanScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { paddingBottom: 120 },
+  content: { paddingBottom: 98 },
   headerLabel: { fontSize: 13, fontFamily: FontFamily.medium },
   headerTitle: {
     fontSize: 24,
@@ -384,8 +378,6 @@ const styles = StyleSheet.create({
   themeGroup: {
     flexDirection: 'row',
     padding: 4,
-    borderRadius: Radius.full,
-    borderWidth: 1,
     gap: 4,
   },
   themeBtn: {

@@ -16,16 +16,31 @@ class AuthController extends Controller
         ]);
 
         $nim = $validated['nim'];
-        $name = $nim === '2209106042'
-            ? 'Raka Pratama'
+        $name = $nim === '2509116041'
+            ? 'Ahmad Fajar Novia'
             : 'Mahasiswa ' . substr($nim, -4);
 
+        $prodiMap = [
+            '0901' => 'Teknik Sipil',
+            '0902' => 'Teknik Industri',
+            '0903' => 'Teknik Pertambangan',
+            '0904' => 'Teknik Lingkungan',
+            '0907' => 'Teknik Elektro',
+            '0908' => 'Teknik Kimia',
+            '0909' => 'Teknik Mesin',
+            '0910' => 'Informatika',
+            '0911' => 'Sistem Informasi',
+            '0912' => 'Arsitektur',
+        ];
+        $prodiPrefix = substr($nim, 2, 4);
+        $prodi = $prodiMap[$prodiPrefix] ?? 'Informatika';
+
         return response()->json([
-            'message' => 'Berhasil masuk melalui AIS Unmul.',
+            'message' => 'Berhasil masuk.',
             'user' => [
                 'nim' => $nim,
                 'name' => $name,
-                'faculty' => 'Fakultas Teknik · AIS Unmul',
+                'faculty' => $prodi . ' · Fakultas Teknik',
             ],
             'token' => base64_encode($nim . '|' . now()->timestamp),
         ]);
@@ -34,7 +49,7 @@ class AuthController extends Controller
     public function logout(Request $request): JsonResponse
     {
         return response()->json([
-            'message' => 'Sesi AIS berhasil dihapus.',
+            'message' => 'Sesi berhasil dihapus.',
         ]);
     }
 }

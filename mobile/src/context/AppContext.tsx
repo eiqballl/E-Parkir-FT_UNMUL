@@ -12,6 +12,27 @@ import {
   UserSession,
 } from '../types/parking';
 
+const PRODI_BY_NIM_PREFIX: Record<string, string> = {
+  '0901': 'Teknik Sipil',
+  '0902': 'Teknik Industri',
+  '0903': 'Teknik Pertambangan',
+  '0904': 'Teknik Lingkungan',
+  '0907': 'Teknik Elektro',
+  '0908': 'Teknik Kimia',
+  '0909': 'Teknik Mesin',
+  '0910': 'Informatika',
+  '0911': 'Sistem Informasi',
+  '0912': 'Arsitektur',
+};
+
+function resolveProdiFaculty(nim: string, current?: string): string {
+  if (current && !current.includes('AIS')) {
+    return current;
+  }
+  const prodi = PRODI_BY_NIM_PREFIX[nim.slice(2, 6)] ?? 'Informatika';
+  return `${prodi} · Fakultas Teknik`;
+}
+
 const SESSION_KEY = 'eparkir_session';
 const THEME_KEY = 'eparkir_theme';
 const MAP_MODE_KEY = 'eparkir_map_mode';
@@ -40,7 +61,15 @@ interface AppContextValue {
   refreshAreas: () => Promise<void>;
 }
 
-const AppContext = createContext<AppContextValue | undefined>(undefined);
+const GLOBAL_CTX_KEY = '__EPARKIR_APP_CONTEXT__';
+const globalScope = globalThis as typeof globalThis & {
+  [GLOBAL_CTX_KEY]?: React.Context<AppContextValue | undefined>;
+};
+const AppContext =
+  globalScope[GLOBAL_CTX_KEY] ??
+  (globalScope[GLOBAL_CTX_KEY] = createContext<AppContextValue | undefined>(
+    undefined
+  ));
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
@@ -92,7 +121,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ]);
 
         if (savedSession) {
-          setUser(JSON.parse(savedSession) as UserSession);
+          const parsedSession = JSON.parse(savedSession) as UserSession;
+          setUser({
+            ...parsedSession,
+            faculty: resolveProdiFaculty(parsedSession.nim, parsedSession.faculty),
+          });
         }
         if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
           setThemeModeState(savedTheme);
@@ -150,8 +183,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // Demo fallback when backend server is unreachable or times out
       session = {
         nim,
-        name: nim === '2209106042' ? 'Raka Pratama' : `Mahasiswa ${nim.slice(-4)}`,
-        faculty: 'Fakultas Teknik · AIS Unmul',
+        name: nim === '2509116041' ? 'Ahmad Fajar Novia' : `Mahasiswa ${nim.slice(-4)}`,
+        faculty: resolveProdiFaculty(nim),
       };
     }
     setUser(session);

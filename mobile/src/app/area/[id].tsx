@@ -5,16 +5,16 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlossyHeader } from '../../components/GlossyHeader';
 import { GlossySurface } from '../../components/GlossySurface';
+import { GlassBackButton } from '../../components/GlassBackButton';
 import { MotionPressable } from '../../components/MotionPressable';
+import { ShimmerBlock } from '../../components/ShimmerPlaceholder';
 import { SlotGrid } from '../../components/SlotGrid';
 import { StateBanner } from '../../components/StateBanner';
 import {
   FontFamily,
-  IconSize,
   Radius,
   Shadows,
   Spacing,
-  TouchTarget,
 } from '../../constants/theme';
 import { useApp } from '../../context/AppContext';
 import { getStatusVisual } from '../../data/parkingData';
@@ -26,12 +26,22 @@ export default function DetailAreaScreen() {
   const { areas, palette, setSelectedTrendAreaId } = useApp();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [selectedSlot, setSelectedSlot] = useState<BlockSlot | null>(null);
+  const [slotSelection, setSlotSelection] = useState<{
+    areaId: string;
+    slot: BlockSlot;
+  } | null>(null);
   const [detailArea, setDetailArea] = useState<ParkingArea | null>(null);
   const [fetchedForId, setFetchedForId] = useState<string | null>(null);
-  const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [onlyAvailableForId, setOnlyAvailableForId] = useState<string | null>(
+    null
+  );
 
   const fallbackArea = areas.find((a) => a.id === id) ?? areas[2] ?? areas[0];
+  const selectedSlot =
+    slotSelection?.areaId === fallbackArea.id ? slotSelection.slot : null;
+  const onlyAvailable = onlyAvailableForId === fallbackArea.id;
+  const setSelectedSlot = (slot: BlockSlot) =>
+    setSlotSelection({ areaId: fallbackArea.id, slot });
   const area =
     detailArea && detailArea.id === fallbackArea.id ? detailArea : fallbackArea;
   const loadingDetail = fetchedForId !== fallbackArea.id;
@@ -73,26 +83,7 @@ export default function DetailAreaScreen() {
       {/* Clean Top Bar (Reference 1 style) */}
       <GlossyHeader>
         <View style={styles.topNav}>
-          <MotionPressable
-            onPress={() => router.back()}
-            accessibilityRole="button"
-            accessibilityLabel="Kembali"
-            style={[
-              styles.backBtn,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.outlineVariant,
-              },
-              Shadows.card,
-            ]}
-          >
-            <MaterialIcons
-              name="arrow-back"
-              size={IconSize.md}
-              color={palette.onSurface}
-              importantForAccessibility="no"
-            />
-          </MotionPressable>
+          <GlassBackButton fallbackHref="/" label="Kembali ke Beranda" />
 
           <View style={styles.topTitleWrap}>
             <Text
@@ -184,7 +175,9 @@ export default function DetailAreaScreen() {
         </View>
 
         {loadingDetail && (
-          <StateBanner type="loading" title="Memuat peta blok terbaru..." />
+          <View style={{ gap: 8 }}>
+            <ShimmerBlock height={44} borderRadius={Radius.md} />
+          </View>
         )}
 
         {/* Legend + Filter */}
@@ -246,7 +239,11 @@ export default function DetailAreaScreen() {
           </View>
 
           <Pressable
-            onPress={() => setOnlyAvailable((prev) => !prev)}
+            onPress={() =>
+              setOnlyAvailableForId((prev) =>
+                prev === fallbackArea.id ? null : fallbackArea.id
+              )
+            }
             accessibilityRole="switch"
             accessibilityState={{ checked: onlyAvailable }}
             accessibilityLabel="Tampilkan hanya slot kosong"
@@ -328,7 +325,7 @@ export default function DetailAreaScreen() {
               title="Tidak ada slot kosong di zona ini"
               description="Seluruh slot pada blok ini sedang terisi."
               actionLabel="Tampilkan Semua Blok"
-              onAction={() => setOnlyAvailable(false)}
+              onAction={() => setOnlyAvailableForId(null)}
             />
           ) : (
             <SlotGrid
@@ -386,7 +383,7 @@ export default function DetailAreaScreen() {
         <MotionPressable
           onPress={() => {
             setSelectedTrendAreaId(area.id);
-            router.push('/(tabs)/tren');
+            router.navigate('/tren');
           }}
           accessibilityRole="button"
           accessibilityLabel="Lihat tren keramaian area ini"
@@ -413,14 +410,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-  },
-  backBtn: {
-    width: TouchTarget.min - 2,
-    height: TouchTarget.min - 2,
-    borderRadius: 23,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   topTitleWrap: {
     flex: 1,

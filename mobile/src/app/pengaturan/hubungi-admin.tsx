@@ -1,5 +1,4 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,12 +10,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GlassBackButton } from '../../components/GlassBackButton';
 import { GlossyHeader } from '../../components/GlossyHeader';
 import { GlossySurface } from '../../components/GlossySurface';
 import { MotionPressable } from '../../components/MotionPressable';
 import {
   FontFamily,
-  IconSize,
   Radius,
   Shadows,
   Spacing,
@@ -27,13 +26,12 @@ import { eparkirApi } from '../../services/api';
 
 const TOPICS = [
   'Data slot tidak sesuai',
-  'Kendala login AIS Unmul',
+  'Kendala login akun Unmul',
   'Masalah peta 3D di perangkat',
 ];
 
 export default function HubungiAdminScreen() {
   const { user, palette } = useApp();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const [topic, setTopic] = useState(TOPICS[0]);
   const [message, setMessage] = useState('');
@@ -81,26 +79,10 @@ export default function HubungiAdminScreen() {
     >
       <GlossyHeader>
         <View style={styles.topNav}>
-          <MotionPressable
-            onPress={() => router.back()}
-            accessibilityRole="button"
-            accessibilityLabel="Kembali ke Pengaturan"
-            style={[
-              styles.backBtn,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.outlineVariant,
-              },
-              Shadows.card,
-            ]}
-          >
-            <MaterialIcons
-              name="arrow-back"
-              size={IconSize.md}
-              color={palette.onSurface}
-              importantForAccessibility="no"
-            />
-          </MotionPressable>
+          <GlassBackButton
+            fallbackHref="/pengaturan"
+            label="Kembali ke Pengaturan"
+          />
           <View>
             <Text style={[styles.headerLabel, { color: palette.onSurfaceVariant }]}>
               Bantuan dan Informasi
@@ -358,14 +340,6 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingBottom: 40 },
   topNav: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  backBtn: {
-    width: TouchTarget.min - 2,
-    height: TouchTarget.min - 2,
-    borderRadius: 23,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   headerLabel: { fontSize: 12, fontFamily: FontFamily.medium },
   headerTitle: {
     fontSize: 22,

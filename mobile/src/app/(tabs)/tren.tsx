@@ -1,11 +1,12 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { GlossyHeader } from '../../components/GlossyHeader';
 import { GlossySurface } from '../../components/GlossySurface';
+import { LiquidGlassSurface } from '../../components/LiquidGlassSurface';
 import { MotionPressable } from '../../components/MotionPressable';
+import { ChartSkeleton } from '../../components/ShimmerPlaceholder';
 import { StateBanner } from '../../components/StateBanner';
 import {
   FontFamily,
@@ -31,7 +32,6 @@ export default function TrenScreen() {
     selectedTrendAreaId,
     setSelectedTrendAreaId,
   } = useApp();
-  const insets = useSafeAreaInsets();
   const timeCtx = useMemo(() => getCurrentWitaTimeContext(), []);
   const [selectedDay, setSelectedDay] = useState<DayCode>(timeCtx.dayCode);
   const [selectedHourIndex, setSelectedHourIndex] = useState(timeCtx.hourIndex);
@@ -101,10 +101,7 @@ export default function TrenScreen() {
     <ScrollView
       showsVerticalScrollIndicator={false}
       style={[styles.container, { backgroundColor: palette.background }]}
-      contentContainerStyle={[
-        styles.content,
-        { paddingBottom: Math.max(insets.bottom + 104, 120) },
-      ]}
+      contentContainerStyle={styles.content}
     >
       <GlossyHeader>
         <Text style={[styles.headerLabel, { color: palette.onSurfaceVariant }]}>
@@ -123,13 +120,16 @@ export default function TrenScreen() {
           accessibilityLabel={`Pilih area parkir, saat ini ${selectedArea.name} ${selectedArea.vehicleLabel}`}
           style={[
             styles.selectBtn,
-            {
-              backgroundColor: palette.surface,
-              borderColor: palette.outlineVariant,
-            },
+            { overflow: 'hidden' },
             Shadows.card,
           ]}
         >
+          <LiquidGlassSurface
+            isInteractive
+            showSpecularRim
+            borderRadius={Radius.full}
+            style={StyleSheet.absoluteFill}
+          />
           <View style={styles.selectLeft}>
             <View
               style={[
@@ -156,16 +156,13 @@ export default function TrenScreen() {
           />
         </MotionPressable>
 
-        {/* Day Selector (Sen–Min) */}
-        <View
-          style={[
-            styles.dayStrip,
-            {
-              backgroundColor: palette.surface,
-              borderColor: palette.outlineVariant,
-            },
-            Shadows.card,
-          ]}
+        {/* Floating Liquid Glass Day Selector (Sen–Min) */}
+        <LiquidGlassSurface
+          elevated
+          isInteractive
+          showSpecularRim
+          borderRadius={Radius.full}
+          style={styles.dayStrip}
         >
           {DAYS_OF_WEEK.map((day) => {
             const active = selectedDay === day.code;
@@ -206,21 +203,19 @@ export default function TrenScreen() {
               </Pressable>
             );
           })}
-        </View>
-
-        {loadingTrend && (
-          <StateBanner type="loading" title="Memuat grafik keramaian..." />
-        )}
+        </LiquidGlassSurface>
 
         {usingFallback && !loadingTrend && (
           <StateBanner
             type="offline"
-            title="Menampilkan data prediksi tersimpan"
-            description="Terhubung ke server untuk melihat agregat tren terbaru."
+            title="Data prediksi tersimpan (offline)"
           />
         )}
 
         {/* Reference 1 Capsule Bar Chart Card */}
+        {loadingTrend ? (
+          <ChartSkeleton />
+        ) : (
         <View
           style={[
             styles.chartCard,
@@ -341,28 +336,8 @@ export default function TrenScreen() {
               );
             })}
           </View>
-
-          <View style={styles.legendRow}>
-            {(
-              [
-                { label: 'Sepi <40%', color: palette.status.available.accent },
-                { label: 'Sedang 40–75%', color: palette.status.warning.accent },
-                { label: 'Ramai >75%', color: palette.status.full.accent },
-              ] as const
-            ).map((item) => (
-              <View key={item.label} style={styles.legendItem}>
-                <View
-                  style={[styles.legendDot, { backgroundColor: item.color }]}
-                />
-                <Text
-                  style={[styles.legendText, { color: palette.onSurfaceVariant }]}
-                >
-                  {item.label}
-                </Text>
-              </View>
-            ))}
-          </View>
         </View>
+        )}
 
         {/* Reference 1 Dual Metric Cards Below Chart */}
         <View style={styles.summaryRow}>
@@ -417,19 +392,27 @@ export default function TrenScreen() {
         accessibilityViewIsModal
         onRequestClose={() => setPickerVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <View
+          style={[
+            styles.modalBackdrop,
+            Platform.OS === 'web'
+              ? ({
+                  backdropFilter: 'blur(6px)',
+                  WebkitBackdropFilter: 'blur(6px)',
+                } as ViewStyle)
+              : null,
+          ]}
+        >
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={() => setPickerVisible(false)}
           />
-          <View
-            style={[
-              styles.modalCard,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.outlineVariant,
-              },
-            ]}
+          <LiquidGlassSurface
+            elevated
+            variant="card"
+            showSpecularRim
+            borderRadius={Radius.xl}
+            style={styles.modalCard}
           >
             <Text style={[styles.modalTitle, { color: palette.onSurface }]}>
               Pilih Area Parkir
@@ -474,7 +457,7 @@ export default function TrenScreen() {
                 </Pressable>
               );
             })}
-          </View>
+          </LiquidGlassSurface>
         </View>
       </Modal>
     </ScrollView>
@@ -483,7 +466,7 @@ export default function TrenScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { paddingBottom: 120 },
+  content: { paddingBottom: 98 },
   headerLabel: { fontSize: 13, fontFamily: FontFamily.medium },
   headerTitle: {
     fontSize: 24,
@@ -496,10 +479,9 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   selectBtn: {
-    minHeight: TouchTarget.min + 4,
-    borderRadius: Radius.xl,
-    borderWidth: 1,
-    paddingHorizontal: Spacing.md + 2,
+    minHeight: TouchTarget.min + 6,
+    borderRadius: Radius.full,
+    paddingHorizontal: Spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -508,7 +490,7 @@ const styles = StyleSheet.create({
   selectIconBox: {
     width: 34,
     height: 34,
-    borderRadius: 10,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -516,8 +498,6 @@ const styles = StyleSheet.create({
   dayStrip: {
     flexDirection: 'row',
     padding: 4,
-    borderRadius: Radius.full,
-    borderWidth: 1,
     gap: 2,
   },
   dayBtn: {
@@ -663,18 +643,24 @@ const styles = StyleSheet.create({
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.48)',
+    alignItems: 'center',
     justifyContent: 'center',
     padding: Spacing.pageMargin,
   },
   modalCard: {
-    borderRadius: Radius.xl,
-    borderWidth: 1,
-    padding: Spacing.lg,
-    gap: Spacing.xs,
+    width: '100%',
+    maxWidth: 332,
+    padding: Spacing.md + 2,
+    gap: 2,
   },
-  modalTitle: { fontSize: 16, fontFamily: FontFamily.bold, marginBottom: Spacing.sm },
+  modalTitle: {
+    fontSize: 15,
+    fontFamily: FontFamily.bold,
+    marginBottom: Spacing.xs,
+    paddingHorizontal: 6,
+  },
   modalOption: {
-    minHeight: TouchTarget.min,
+    minHeight: 42,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
     flexDirection: 'row',

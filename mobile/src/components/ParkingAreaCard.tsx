@@ -53,7 +53,7 @@ export function ParkingAreaCard({
         >
           <MaterialIcons
             name={area.vehicle === 'motor' ? 'two-wheeler' : 'directions-car'}
-            size={20}
+            size={18}
             color={palette.primary}
             importantForAccessibility="no"
           />
@@ -70,7 +70,7 @@ export function ParkingAreaCard({
         >
           <MaterialIcons
             name={statusVisual.icon}
-            size={12}
+            size={11}
             color={statusVisual.text}
             importantForAccessibility="no"
           />
@@ -94,7 +94,7 @@ export function ParkingAreaCard({
           numberOfLines={1}
           style={[styles.subtitle, { color: palette.onSurfaceVariant }]}
         >
-          {area.vehicleLabel} · {area.blockLabel.split('·').pop()?.trim()}
+          {area.vehicleLabel}
         </Text>
       </View>
 
@@ -133,8 +133,9 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: Radius.xl,
     borderWidth: 1,
-    padding: Spacing.md + 2,
-    gap: Spacing.md,
+    padding: Spacing.md,
+    gap: Spacing.sm + 4,
+    overflow: 'hidden',
   },
   cardHalf: {
     width: '48.2%',
@@ -146,27 +147,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 6,
+    gap: 4,
   },
   iconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: Radius.md,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
+    maxWidth: '68%',
     gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
     borderRadius: Radius.full,
     borderWidth: 1,
   },
   statusText: {
     fontSize: 10,
     fontFamily: FontFamily.bold,
+    flexShrink: 1,
   },
   titleBlock: {
     gap: 2,

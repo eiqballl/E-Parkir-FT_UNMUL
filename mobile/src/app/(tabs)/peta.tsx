@@ -2,9 +2,10 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CampusMap2D } from '../../components/CampusMap2D';
 import { GlossyHeader } from '../../components/GlossyHeader';
 import { GlossySurface } from '../../components/GlossySurface';
+import { LiquidGlassSurface } from '../../components/LiquidGlassSurface';
 import { MotionPressable } from '../../components/MotionPressable';
 import {
   FontFamily,
@@ -21,7 +22,6 @@ import { ParkingArea } from '../../types/parking';
 export default function PetaScreen() {
   const { areas, mapMode, setMapMode, palette } = useApp();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const [selectedAreaId, setSelectedAreaId] = useState('gedung-c-motor');
   const [angle, setAngle] = useState(-16);
   const [scale, setScale] = useState(1);
@@ -36,52 +36,6 @@ export default function PetaScreen() {
   const buildingAreas = areas.filter(
     (a) => a.buildingId === selectedArea.buildingId
   );
-
-  const render2DZone = (area: ParkingArea) => {
-    const visual = getStatusVisual(area.status, palette);
-    const isSelected = area.id === selectedArea.id;
-    return (
-      <MotionPressable
-        key={area.id}
-        onPress={() => setSelectedAreaId(area.id)}
-        accessibilityRole="button"
-        accessibilityState={{ selected: isSelected }}
-        accessibilityLabel={`${area.name} ${area.vehicleLabel}, ${area.availableSlots} dari ${area.totalSlots} kosong, status ${area.status}`}
-        style={[
-          styles.zone2D,
-          {
-            backgroundColor: visual.bg,
-            borderColor: isSelected ? palette.primary : visual.border,
-            borderWidth: isSelected ? 2 : 1,
-          },
-        ]}
-      >
-        <View style={styles.zoneHeader}>
-          <MaterialIcons
-            name={area.vehicle === 'motor' ? 'two-wheeler' : 'directions-car'}
-            size={15}
-            color={visual.text}
-            importantForAccessibility="no"
-          />
-          <Text
-            numberOfLines={1}
-            style={[styles.zoneTitle, { color: visual.text }]}
-          >
-            {area.vehicleLabel}
-          </Text>
-          <MaterialIcons
-            name={visual.icon}
-            size={14}
-            color={visual.text}
-            importantForAccessibility="no"
-          />
-        </View>
-        <Text style={[styles.zoneSub, { color: visual.text }]}>
-          {area.availableSlots}/{area.totalSlots} kosong
-        </Text>
-      </MotionPressable>
-    );
-  };
 
   const render3DPad = (area: ParkingArea) => {
     const visual = getStatusVisual(area.status, palette);
@@ -122,10 +76,7 @@ export default function PetaScreen() {
     <ScrollView
       showsVerticalScrollIndicator={false}
       style={[styles.container, { backgroundColor: palette.background }]}
-      contentContainerStyle={[
-        styles.content,
-        { paddingBottom: Math.max(insets.bottom + 104, 120) },
-      ]}
+      contentContainerStyle={styles.content}
     >
       <GlossyHeader>
         <View style={styles.headerRow}>
@@ -138,15 +89,12 @@ export default function PetaScreen() {
             </Text>
           </View>
 
-          <View
-            style={[
-              styles.toggleWrap,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.outlineVariant,
-              },
-              Shadows.card,
-            ]}
+          <LiquidGlassSurface
+            elevated
+            isInteractive
+            showSpecularRim
+            borderRadius={Radius.full}
+            style={styles.toggleWrap}
           >
             {(['2d', '3d'] as const).map((item) => {
               const active = mapMode === item;
@@ -173,7 +121,7 @@ export default function PetaScreen() {
                 </Pressable>
               );
             })}
-          </View>
+          </LiquidGlassSurface>
         </View>
       </GlossyHeader>
 
@@ -189,163 +137,13 @@ export default function PetaScreen() {
           ]}
         >
           {mapMode === '2d' ? (
-            <>
-              <View style={styles.mapCardHeader}>
-                <Text
-                  style={[styles.mapTitle, { color: palette.onSurface }]}
-                >
-                  Denah 2D · 6 Area Parkir
-                </Text>
-                <Text
-                  style={[styles.mapHint, { color: palette.onSurfaceVariant }]}
-                >
-                  Ketuk zona
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  styles.campusCanvas2D,
-                  {
-                    backgroundColor: palette.surfaceContainerLow,
-                    borderColor: palette.outlineVariant,
-                  },
-                ]}
-              >
-                <View style={styles.buildingGroup}>
-                  <Text
-                    style={[
-                      styles.buildingHeading,
-                      { color: palette.onSurfaceVariant },
-                    ]}
-                  >
-                    Parkiran Masjaya
-                  </Text>
-                  <View style={styles.zonePair}>
-                    {masjayaAreas.map(render2DZone)}
-                  </View>
-                </View>
-
-                <View
-                  style={[
-                    styles.roadStrip,
-                    { backgroundColor: palette.surfaceContainerHighest },
-                  ]}
-                >
-                  <MaterialIcons
-                    name="swap-horiz"
-                    size={14}
-                    color={palette.onSurfaceVariant}
-                    importantForAccessibility="no"
-                  />
-                  <Text
-                    style={[styles.roadText, { color: palette.onSurfaceVariant }]}
-                  >
-                    Jalan Utama Fakultas Teknik
-                  </Text>
-                </View>
-
-                <View style={styles.buildingGroup}>
-                  <Text
-                    style={[
-                      styles.buildingHeading,
-                      { color: palette.onSurfaceVariant },
-                    ]}
-                  >
-                    Parkiran Gedung C
-                  </Text>
-                  <View style={styles.zonePair}>
-                    {gedungCAreas.map(render2DZone)}
-                  </View>
-                </View>
-
-                <View style={styles.buildingGroup}>
-                  <Text
-                    style={[
-                      styles.buildingHeading,
-                      { color: palette.onSurfaceVariant },
-                    ]}
-                  >
-                    Parkiran Gedung D
-                  </Text>
-                  <View style={styles.zonePair}>
-                    {gedungDAreas.map(render2DZone)}
-                  </View>
-                </View>
-              </View>
-            </>
+            <CampusMap2D
+              areas={areas}
+              selectedAreaId={selectedArea.id}
+              onSelectArea={setSelectedAreaId}
+            />
           ) : (
             <>
-              <View style={styles.mapCardHeader}>
-                <View style={styles.rowCenter}>
-                  <MaterialIcons
-                    name="view-in-ar"
-                    size={18}
-                    color={palette.primary}
-                    importantForAccessibility="no"
-                  />
-                  <Text style={[styles.mapTitle, { color: palette.onSurface }]}>
-                    Model 3D · 6 Area FT
-                  </Text>
-                </View>
-
-                <View style={styles.rowCenter}>
-                  <Pressable
-                    onPress={() => setScale((s) => (s === 1 ? 1.12 : 1))}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      scale === 1 ? 'Perbesar model 3D' : 'Perkecil model 3D'
-                    }
-                    style={[
-                      styles.iconCircleBtn,
-                      { backgroundColor: palette.primarySoft },
-                    ]}
-                  >
-                    <MaterialIcons
-                      name={scale === 1 ? 'zoom-in' : 'zoom-out'}
-                      size={IconSize.md}
-                      color={palette.primary}
-                      importantForAccessibility="no"
-                    />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => setAngle((a) => (a + 45) % 360)}
-                    accessibilityRole="button"
-                    accessibilityLabel="Putar model 3D 45 derajat"
-                    style={[
-                      styles.iconCircleBtn,
-                      { backgroundColor: palette.primarySoft },
-                    ]}
-                  >
-                    <MaterialIcons
-                      name="360"
-                      size={IconSize.md}
-                      color={palette.primary}
-                      importantForAccessibility="no"
-                    />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => {
-                      setAngle(-16);
-                      setScale(1);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Reset sudut model 3D"
-                    style={[
-                      styles.iconCircleBtn,
-                      { backgroundColor: palette.primarySoft },
-                    ]}
-                  >
-                    <MaterialIcons
-                      name="restart-alt"
-                      size={IconSize.md}
-                      color={palette.primary}
-                      importantForAccessibility="no"
-                    />
-                  </Pressable>
-                </View>
-              </View>
-
               <View
                 style={[
                   styles.stage3DWrap,
@@ -355,6 +153,85 @@ export default function PetaScreen() {
                   },
                 ]}
               >
+                {/* Floating Liquid Glass 3D Controls Bar */}
+                <LiquidGlassSurface
+                  elevated
+                  isInteractive
+                  showSpecularRim
+                  borderRadius={Radius.full}
+                  style={styles.floating3DBar}
+                >
+                  <View style={styles.rowCenter}>
+                    <Pressable
+                      onPress={() => setScale((s) => (s === 1 ? 1.12 : 1))}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        scale === 1 ? 'Perbesar model 3D' : 'Perkecil model 3D'
+                      }
+                      style={[
+                        styles.iconCircleBtn,
+                        { backgroundColor: palette.primarySoft },
+                      ]}
+                    >
+                      <MaterialIcons
+                        name={scale === 1 ? 'zoom-in' : 'zoom-out'}
+                        size={IconSize.md}
+                        color={palette.primary}
+                        importantForAccessibility="no"
+                      />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => setAngle((a) => (a + 45) % 360)}
+                      accessibilityRole="button"
+                      accessibilityLabel="Putar model 3D 45 derajat"
+                      style={[
+                        styles.iconCircleBtn,
+                        { backgroundColor: palette.primarySoft },
+                      ]}
+                    >
+                      <MaterialIcons
+                        name="360"
+                        size={IconSize.md}
+                        color={palette.primary}
+                        importantForAccessibility="no"
+                      />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        setAngle(-16);
+                        setScale(1);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Reset sudut model 3D"
+                      style={[
+                        styles.iconCircleBtn,
+                        { backgroundColor: palette.primarySoft },
+                      ]}
+                    >
+                      <MaterialIcons
+                        name="restart-alt"
+                        size={IconSize.md}
+                        color={palette.primary}
+                        importantForAccessibility="no"
+                      />
+                    </Pressable>
+                  </View>
+
+                  <Pressable
+                    onPress={() => setMapMode('2d')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Kembali ke mode Peta 2D"
+                    style={[
+                      styles.mode2DPill,
+                      { backgroundColor: palette.primarySoft },
+                    ]}
+                  >
+                    <Text style={[styles.fallbackLink, { color: palette.primary }]}>
+                      Mode 2D
+                    </Text>
+                  </Pressable>
+                </LiquidGlassSurface>
+
                 <View
                   style={[
                     styles.stage3D,
@@ -375,9 +252,9 @@ export default function PetaScreen() {
                         { backgroundColor: '#1E293B' },
                       ]}
                     >
-                      <Text style={styles.blockTitle}>Masjaya</Text>
+                      <Text style={styles.blockTitle}>Gedung C</Text>
                       <View style={styles.pad3DList}>
-                        {masjayaAreas.map(render3DPad)}
+                        {gedungCAreas.map(render3DPad)}
                       </View>
                     </View>
 
@@ -387,24 +264,11 @@ export default function PetaScreen() {
                         { backgroundColor: '#1E293B' },
                       ]}
                     >
-                      <Text style={styles.blockTitle}>Gedung C</Text>
+                      <Text style={styles.blockTitle}>Gedung D</Text>
                       <View style={styles.pad3DList}>
-                        {gedungCAreas.map(render3DPad)}
+                        {gedungDAreas.map(render3DPad)}
                       </View>
                     </View>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.roadStrip,
-                      { backgroundColor: 'rgba(15, 23, 42, 0.12)' },
-                    ]}
-                  >
-                    <Text
-                      style={[styles.roadText, { color: palette.onSurface }]}
-                    >
-                      Jalan Utama FT
-                    </Text>
                   </View>
 
                   <View
@@ -413,29 +277,12 @@ export default function PetaScreen() {
                       { backgroundColor: '#1E293B' },
                     ]}
                   >
-                    <Text style={styles.blockTitle}>Gedung D</Text>
+                    <Text style={styles.blockTitle}>Masjaya</Text>
                     <View style={styles.pad3DRowPair}>
-                      {gedungDAreas.map(render3DPad)}
+                      {masjayaAreas.map(render3DPad)}
                     </View>
                   </View>
                 </View>
-              </View>
-
-              <View style={styles.fallback3DRow}>
-                <Text
-                  style={[styles.hint3D, { color: palette.onSurfaceVariant }]}
-                >
-                  Ketuk zona untuk detail.
-                </Text>
-                <Pressable
-                  onPress={() => setMapMode('2d')}
-                  accessibilityRole="button"
-                  accessibilityLabel="Kembali ke mode Peta 2D"
-                >
-                  <Text style={[styles.fallbackLink, { color: palette.primary }]}>
-                    Mode 2D
-                  </Text>
-                </Pressable>
               </View>
             </>
           )}
@@ -548,7 +395,7 @@ export default function PetaScreen() {
               })
             }
             accessibilityRole="button"
-            accessibilityLabel={`Buka detail peta blok ${selectedArea.name} ${selectedArea.vehicleLabel}`}
+            accessibilityLabel={`Lihat slot blok ${selectedArea.name} ${selectedArea.vehicleLabel}`}
           >
             <GlossySurface radius={Radius.full} style={styles.ctaButton}>
               <Text style={styles.ctaText}>Lihat Slot Blok</Text>
@@ -568,7 +415,7 @@ export default function PetaScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { paddingBottom: 120 },
+  content: { paddingBottom: 98 },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -587,8 +434,6 @@ const styles = StyleSheet.create({
   toggleWrap: {
     flexDirection: 'row',
     padding: 4,
-    borderRadius: Radius.full,
-    borderWidth: 1,
     gap: 4,
   },
   toggleBtn: {
@@ -608,46 +453,27 @@ const styles = StyleSheet.create({
   mapCard: {
     borderRadius: Radius.xl,
     borderWidth: 1,
-    padding: Spacing.md + 2,
+    padding: Spacing.md,
     gap: Spacing.md,
   },
-  mapCardHeader: {
+  floating3DBar: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    right: 10,
+    zIndex: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  mapTitle: { fontSize: 14, fontFamily: FontFamily.bold },
-  mapHint: { fontSize: 12, fontFamily: FontFamily.medium },
+  mode2DPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Radius.full,
+  },
   rowCenter: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  campusCanvas2D: {
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    gap: Spacing.sm + 2,
-  },
-  buildingGroup: { gap: 4 },
-  buildingHeading: { fontSize: 12, fontFamily: FontFamily.bold },
-  zonePair: { flexDirection: 'row', gap: Spacing.sm },
-  zone2D: {
-    flex: 1,
-    minHeight: TouchTarget.min + 4,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: Spacing.sm,
-    justifyContent: 'center',
-    gap: 2,
-  },
-  zoneHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  zoneTitle: { fontSize: 12, fontFamily: FontFamily.bold, flex: 1 },
-  zoneSub: {
-    fontSize: 12,
-    fontFamily: FontFamily.semiBold,
-    fontVariant: ['tabular-nums'],
-  },
   iconCircleBtn: {
     width: TouchTarget.min - 8,
     height: TouchTarget.min - 8,
@@ -656,13 +482,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stage3DWrap: {
-    minHeight: 274,
+    minHeight: 300,
     borderRadius: Radius.lg,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    padding: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.md,
+    paddingTop: 64,
+    position: 'relative',
   },
   stage3D: { width: '100%', maxWidth: 280, gap: Spacing.md },
   row3D: { flexDirection: 'row', gap: Spacing.sm },
@@ -695,23 +524,6 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.bold,
     fontVariant: ['tabular-nums'],
   },
-  roadStrip: {
-    minHeight: 26,
-    borderRadius: Radius.full,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: Spacing.md,
-  },
-  roadText: { fontSize: 11, fontFamily: FontFamily.bold },
-  fallback3DRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.sm,
-  },
-  hint3D: { fontSize: 12, fontFamily: FontFamily.medium, flex: 1 },
   fallbackLink: { fontSize: 12, fontFamily: FontFamily.bold },
   sheetCard: {
     borderRadius: Radius.xl,

@@ -47,10 +47,10 @@ export const Colors = {
     outlineVariant: '#E6EAF2',
     glossyGradient: ['#FF7E42', '#F46224', '#D14A06'] as const,
     headerGradient: ['#FF7E42', '#F46224', '#D14A06'] as const,
-    glassSurface: 'rgba(255, 255, 255, 0.86)',
-    glassBorder: 'rgba(255, 255, 255, 0.72)',
-    tabGlassBg: 'rgba(255, 255, 255, 0.90)',
-    tabGlassBorder: 'rgba(226, 232, 240, 0.95)',
+    glassSurface: 'rgba(255, 255, 255, 0.82)',
+    glassBorder: 'rgba(255, 255, 255, 0.76)',
+    tabGlassBg: 'rgba(255, 255, 255, 0.56)',
+    tabGlassBorder: 'rgba(255, 255, 255, 0.86)',
     status: {
       available: {
         bg: '#ECFDF3',
@@ -92,10 +92,10 @@ export const Colors = {
     outlineVariant: '#252A38',
     glossyGradient: ['#FF7A3D', '#E85315', '#B93C08'] as const,
     headerGradient: ['#FF7A3D', '#E85315', '#B93C08'] as const,
-    glassSurface: 'rgba(22, 25, 34, 0.86)',
-    glassBorder: 'rgba(255, 255, 255, 0.10)',
-    tabGlassBg: 'rgba(22, 25, 34, 0.90)',
-    tabGlassBorder: 'rgba(255, 255, 255, 0.12)',
+    glassSurface: 'rgba(22, 25, 34, 0.82)',
+    glassBorder: 'rgba(255, 255, 255, 0.14)',
+    tabGlassBg: 'rgba(20, 22, 28, 0.56)',
+    tabGlassBorder: 'rgba(255, 255, 255, 0.24)',
     status: {
       available: {
         bg: '#0D2B1D',

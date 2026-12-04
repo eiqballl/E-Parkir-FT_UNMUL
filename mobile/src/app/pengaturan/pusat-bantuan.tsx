@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GlassBackButton } from '../../components/GlassBackButton';
 import { GlossyHeader } from '../../components/GlossyHeader';
 import { GlossySurface } from '../../components/GlossySurface';
 import { MotionPressable } from '../../components/MotionPressable';
@@ -31,9 +32,9 @@ const FAQ_ITEMS = [
   },
   {
     id: 'privacy',
-    question: 'Apakah kata sandi AIS saya disimpan?',
+    question: 'Apakah kata sandi akun saya disimpan?',
     answer:
-      'Tidak. Aplikasi hanya menyimpan NIM dan nama mahasiswa untuk sesi aktif tanpa menyimpan kata sandi AIS Anda.',
+      'Tidak. Aplikasi hanya menyimpan NIM dan nama mahasiswa untuk sesi aktif tanpa menyimpan kata sandi Unmul Anda.',
   },
 ];
 
@@ -54,26 +55,10 @@ export default function PusatBantuanScreen() {
     >
       <GlossyHeader>
         <View style={styles.topNav}>
-          <MotionPressable
-            onPress={() => router.back()}
-            accessibilityRole="button"
-            accessibilityLabel="Kembali ke Pengaturan"
-            style={[
-              styles.backBtn,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.outlineVariant,
-              },
-              Shadows.card,
-            ]}
-          >
-            <MaterialIcons
-              name="arrow-back"
-              size={IconSize.md}
-              color={palette.onSurface}
-              importantForAccessibility="no"
-            />
-          </MotionPressable>
+          <GlassBackButton
+            fallbackHref="/pengaturan"
+            label="Kembali ke Pengaturan"
+          />
           <View>
             <Text style={[styles.headerLabel, { color: palette.onSurfaceVariant }]}>
               Bantuan dan Informasi
@@ -165,14 +150,6 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingBottom: 40 },
   topNav: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  backBtn: {
-    width: TouchTarget.min - 2,
-    height: TouchTarget.min - 2,
-    borderRadius: 23,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   headerLabel: { fontSize: 12, fontFamily: FontFamily.medium },
   headerTitle: {
     fontSize: 22,

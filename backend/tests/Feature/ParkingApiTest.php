@@ -13,13 +13,14 @@ class ParkingApiTest extends TestCase
     public function test_ais_login_and_logout(): void
     {
         $login = $this->postJson('/api/auth/login', [
-            'nim' => '2209106042',
+            'nim' => '2509116041',
             'password' => 'secret123',
         ]);
 
         $login->assertOk()
-            ->assertJsonPath('user.nim', '2209106042')
-            ->assertJsonPath('user.name', 'Raka Pratama')
+            ->assertJsonPath('user.nim', '2509116041')
+            ->assertJsonPath('user.name', 'Ahmad Fajar Novia')
+            ->assertJsonPath('user.faculty', 'Sistem Informasi · Fakultas Teknik')
             ->assertJsonStructure(['token']);
 
         $this->postJson('/api/auth/logout')
@@ -54,7 +55,7 @@ class ParkingApiTest extends TestCase
     public function test_support_report_can_be_submitted(): void
     {
         $response = $this->postJson('/api/support/reports', [
-            'nim' => '2209106042',
+            'nim' => '2509116041',
             'topic' => 'Data slot tidak sesuai',
             'message' => 'Slot A01 di Gedung C tampak kosong.',
         ]);
@@ -63,7 +64,7 @@ class ParkingApiTest extends TestCase
             ->assertJsonPath('data.topic', 'Data slot tidak sesuai');
 
         $this->assertDatabaseHas('support_reports', [
-            'nim' => '2209106042',
+            'nim' => '2509116041',
             'topic' => 'Data slot tidak sesuai',
         ]);
     }

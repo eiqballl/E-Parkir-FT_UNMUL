@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
-import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { Platform, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Radius, Shadows } from '../constants/theme';
 import { useApp } from '../context/AppContext';
 
@@ -25,13 +25,33 @@ export function GlossySurface({
       style={[
         styles.container,
         { borderRadius: radius },
+        Platform.OS === 'web'
+          ? ({
+              backdropFilter: 'blur(20px) saturate(175%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(175%)',
+            } as ViewStyle)
+          : null,
         Shadows.glossy,
         style,
       ]}
     >
-      {/* Top iOS-style specular glass highlight */}
-      <View pointerEvents="none" style={styles.topSheen} />
-      <View pointerEvents="none" style={styles.innerBorder} />
+      {/* Smooth Liquid Glass top refraction sheen (no hard oval cutoff) */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={[
+          'rgba(255, 255, 255, 0.18)',
+          'rgba(255, 255, 255, 0.04)',
+          'rgba(255, 255, 255, 0)',
+        ]}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 0.65 }}
+        style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
+      />
+      <View pointerEvents="none" style={styles.specularRim} />
+      <View
+        pointerEvents="none"
+        style={[styles.innerBorder, { borderRadius: radius }]}
+      />
       {children}
     </LinearGradient>
   );
@@ -42,14 +62,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
   },
-  topSheen: {
+  specularRim: {
     position: 'absolute',
-    top: -36,
-    left: -16,
-    right: -16,
-    height: 78,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    top: 0,
+    left: 16,
+    right: 16,
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.52)',
   },
   innerBorder: {
     position: 'absolute',
@@ -57,8 +76,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    borderRadius: Radius.xl,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.28)',
+    borderColor: 'rgba(255, 255, 255, 0.32)',
   },
 });

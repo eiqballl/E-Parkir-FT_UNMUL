@@ -1,8 +1,9 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { IconSize, Radius, Spacing, TouchTarget } from '../constants/theme';
 import { useApp } from '../context/AppContext';
+import { LiquidGlassSurface } from './LiquidGlassSurface';
 
 interface LogoutConfirmModalProps {
   visible: boolean;
@@ -28,21 +29,29 @@ export function LogoutConfirmModal({
       accessibilityViewIsModal
       onRequestClose={onCancel}
     >
-      <View style={styles.backdrop}>
+      <View
+        style={[
+          styles.backdrop,
+          Platform.OS === 'web'
+            ? ({
+                backdropFilter: 'blur(6px)',
+                WebkitBackdropFilter: 'blur(6px)',
+              } as ViewStyle)
+            : null,
+        ]}
+      >
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onCancel}
           accessibilityRole="button"
           accessibilityLabel="Tutup dialog konfirmasi keluar"
         />
-        <View
-          style={[
-            styles.dialog,
-            {
-              backgroundColor: palette.surface,
-              borderColor: palette.outlineVariant,
-            },
-          ]}
+        <LiquidGlassSurface
+          elevated
+          variant="card"
+          showSpecularRim
+          borderRadius={Radius.xl}
+          style={styles.dialog}
         >
           <View
             style={[
@@ -65,7 +74,7 @@ export function LogoutConfirmModal({
             Keluar dari E-PARKIR?
           </Text>
           <Text style={[styles.body, { color: palette.onSurfaceVariant }]}>
-            Sesi AIS untuk NIM {nim} akan dihapus dari perangkat ini. Anda perlu masuk kembali untuk melihat slot parkir.
+            Sesi akun untuk NIM {nim} akan dihapus dari perangkat ini. Anda perlu masuk kembali untuk melihat slot parkir.
           </Text>
 
           <View style={styles.buttonRow}>
@@ -102,7 +111,7 @@ export function LogoutConfirmModal({
               </Text>
             </Pressable>
           </View>
-        </View>
+        </LiquidGlassSurface>
       </View>
     </Modal>
   );
@@ -118,9 +127,7 @@ const styles = StyleSheet.create({
   },
   dialog: {
     width: '100%',
-    maxWidth: 340,
-    borderRadius: Radius.xl,
-    borderWidth: 1,
+    maxWidth: 326,
     padding: Spacing.xl,
     alignItems: 'center',
     gap: Spacing.md,

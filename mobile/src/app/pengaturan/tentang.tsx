@@ -1,24 +1,21 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GlassBackButton } from '../../components/GlassBackButton';
 import { GlossyHeader } from '../../components/GlossyHeader';
 import { GlossySurface } from '../../components/GlossySurface';
-import { MotionPressable } from '../../components/MotionPressable';
 import {
   FontFamily,
   IconSize,
   Radius,
   Shadows,
   Spacing,
-  TouchTarget,
 } from '../../constants/theme';
 import { useApp } from '../../context/AppContext';
 
 export default function TentangScreen() {
   const { palette } = useApp();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
 
   return (
@@ -32,26 +29,10 @@ export default function TentangScreen() {
     >
       <GlossyHeader>
         <View style={styles.topNav}>
-          <MotionPressable
-            onPress={() => router.back()}
-            accessibilityRole="button"
-            accessibilityLabel="Kembali ke Pengaturan"
-            style={[
-              styles.backBtn,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.outlineVariant,
-              },
-              Shadows.card,
-            ]}
-          >
-            <MaterialIcons
-              name="arrow-back"
-              size={IconSize.md}
-              color={palette.onSurface}
-              importantForAccessibility="no"
-            />
-          </MotionPressable>
+          <GlassBackButton
+            fallbackHref="/pengaturan"
+            label="Kembali ke Pengaturan"
+          />
           <View>
             <Text style={[styles.headerLabel, { color: palette.onSurfaceVariant }]}>
               Bantuan dan Informasi
@@ -134,14 +115,6 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingBottom: 40 },
   topNav: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  backBtn: {
-    width: TouchTarget.min - 2,
-    height: TouchTarget.min - 2,
-    borderRadius: 23,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   headerLabel: { fontSize: 12, fontFamily: FontFamily.medium },
   headerTitle: {
     fontSize: 22,

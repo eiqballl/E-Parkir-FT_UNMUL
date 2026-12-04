@@ -1,6 +1,13 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, Platform, StyleProp, View, ViewStyle } from 'react-native';
+import {
+  AccessibilityInfo,
+  Platform,
+  StyleProp,
+  StyleSheet,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { useApp } from '../context/AppContext';
 
 interface LiquidGlassSurfaceProps {
@@ -8,6 +15,10 @@ interface LiquidGlassSurfaceProps {
   style?: StyleProp<ViewStyle>;
   isInteractive?: boolean;
   tintColor?: string;
+  borderRadius?: number;
+  showSpecularRim?: boolean;
+  elevated?: boolean;
+  variant?: 'bar' | 'card';
 }
 
 export function LiquidGlassSurface({
@@ -15,6 +26,10 @@ export function LiquidGlassSurface({
   style,
   isInteractive = false,
   tintColor,
+  borderRadius,
+  showSpecularRim = false,
+  elevated = false,
+  variant = 'bar',
 }: LiquidGlassSurfaceProps) {
   const { isDark, palette } = useApp();
   const [reduceTransparency, setReduceTransparency] = useState(false);
@@ -31,6 +46,46 @@ export function LiquidGlassSurface({
     };
   }, []);
 
+  const bgColor = reduceTransparency
+    ? palette.surface
+    : variant === 'card'
+      ? palette.glassSurface
+      : palette.tabGlassBg;
+  const borderColor =
+    variant === 'card' ? palette.glassBorder : palette.tabGlassBorder;
+
+  const specularNode = showSpecularRim ? (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.specularRim,
+        {
+          backgroundColor: isDark
+            ? 'rgba(255, 255, 255, 0.22)'
+            : 'rgba(255, 255, 255, 0.92)',
+        },
+      ]}
+    />
+  ) : null;
+
+  const webBlur: ViewStyle | null =
+    Platform.OS === 'web' && !reduceTransparency
+      ? ({
+          backdropFilter: 'blur(24px) saturate(185%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(185%)',
+        } as ViewStyle)
+      : null;
+
+  const elevationStyle: ViewStyle | null = elevated
+    ? {
+        shadowColor: '#0F172A',
+        shadowOpacity: isDark ? 0.36 : 0.11,
+        shadowRadius: 18,
+        shadowOffset: { width: 0, height: 8 },
+        elevation: 8,
+      }
+    : null;
+
   if (Platform.OS === 'ios' && isLiquidGlassAvailable() && !reduceTransparency) {
     return (
       <GlassView
@@ -38,8 +93,13 @@ export function LiquidGlassSurface({
         colorScheme={isDark ? 'dark' : 'light'}
         isInteractive={isInteractive}
         tintColor={tintColor}
-        style={style}
+        style={[
+          borderRadius !== undefined ? { borderRadius } : null,
+          elevationStyle,
+          style,
+        ]}
       >
+        {specularNode}
         {children}
       </GlassView>
     );
@@ -49,19 +109,35 @@ export function LiquidGlassSurface({
     <View
       style={[
         {
-          backgroundColor: reduceTransparency ? palette.surface : palette.tabGlassBg,
-          borderColor: palette.tabGlassBorder,
+          backgroundColor: bgColor,
+          borderColor,
         },
-        Platform.OS === 'web' && !reduceTransparency
-          ? ({
-              backdropFilter: 'blur(18px) saturate(160%)',
-              WebkitBackdropFilter: 'blur(18px) saturate(160%)',
-            } as ViewStyle)
+        borderRadius !== undefined
+          ? {
+              borderRadius,
+              borderWidth: 1,
+              ...(Platform.OS === 'web' ? { overflow: 'hidden' } : null),
+            }
           : null,
+        elevationStyle,
+        webBlur,
         style,
       ]}
     >
+      {specularNode}
       {children}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  specularRim: {
+    position: 'absolute',
+    top: 0,
+    left: 18,
+    right: 18,
+    height: 1,
+    opacity: 0.85,
+    zIndex: 1,
+  },
+});

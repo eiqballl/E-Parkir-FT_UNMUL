@@ -14,12 +14,13 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlossySurface } from '../components/GlossySurface';
+import { LiquidGlassSurface } from '../components/LiquidGlassSurface';
 import { MotionPressable } from '../components/MotionPressable';
+import { OrangeWaveBackground } from '../components/OrangeWaveBackground';
 import {
   FontFamily,
   IconSize,
   Radius,
-  Shadows,
   Spacing,
   TouchTarget,
 } from '../constants/theme';
@@ -35,21 +36,15 @@ export default function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleFillDemo = () => {
-    setNim('2209106042');
-    setPassword('unmul2026');
-    setError(null);
-  };
-
   const handleSubmit = async () => {
     const trimmedNim = nim.trim();
     const trimmedPw = password.trim();
     if (!trimmedNim || trimmedNim.length < 8 || !/^\d+$/.test(trimmedNim)) {
-      setError('NIM harus berupa 8–20 digit angka sesuai akun AIS Unmul.');
+      setError('NIM minimal 8 digit angka.');
       return;
     }
     if (!trimmedPw) {
-      setError('Masukkan kata sandi AIS Unmul Anda.');
+      setError('Kata sandi wajib diisi.');
       return;
     }
 
@@ -62,7 +57,7 @@ export default function LoginScreen() {
       setError(
         err instanceof Error && err.message
           ? err.message
-          : 'NIM atau kata sandi AIS tidak valid. Periksa kembali data Anda.'
+          : 'NIM atau kata sandi salah.'
       );
     } finally {
       setLoading(false);
@@ -74,49 +69,41 @@ export default function LoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={[styles.container, { backgroundColor: palette.background }]}
     >
+      <OrangeWaveBackground />
+
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingTop: Math.max(insets.top + 28, 48),
+            paddingTop: Math.max(insets.top + 32, 42),
             paddingBottom: Math.max(insets.bottom + 24, 32),
           },
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Clean Brand Header */}
+        {/* Hero over Orange Wave */}
         <View style={styles.brandSection}>
-          <GlossySurface radius={20} style={styles.logoEmblem}>
+          <View style={styles.logoEmblem}>
             <MaterialIcons
               name="local-parking"
               size={30}
-              color="#FFFFFF"
+              color="#E04F10"
               importantForAccessibility="no"
             />
-          </GlossySurface>
+          </View>
 
-          <Text style={[styles.brandTag, { color: palette.primary }]}>
-            E-PARKIR · FT UNMUL
-          </Text>
-          <Text style={[styles.heroTitle, { color: palette.onBackground }]}>
-            Selamat Datang
-          </Text>
-          <Text style={[styles.heroDesc, { color: palette.onSurfaceVariant }]}>
-            Masuk dengan akun AIS Unmul.
-          </Text>
+          <Text style={styles.brandTag}>E-PARKIR · FT UNMUL</Text>
+          <Text style={styles.heroTitle}>Masuk</Text>
         </View>
 
-        {/* Clean Elevated Login Form */}
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor: palette.surface,
-              borderColor: palette.outlineVariant,
-            },
-            Shadows.card,
-          ]}
+        {/* Floating Liquid Glass Login Card */}
+        <LiquidGlassSurface
+          elevated
+          variant="card"
+          showSpecularRim
+          borderRadius={Radius.xl}
+          style={styles.card}
         >
           {error && (
             <View
@@ -147,7 +134,7 @@ export default function LoginScreen() {
 
           <View style={styles.fieldGroup}>
             <Text style={[styles.label, { color: palette.onSurface }]}>
-              NIM Mahasiswa
+              NIM
             </Text>
             <View
               style={[
@@ -171,8 +158,8 @@ export default function LoginScreen() {
                 autoComplete="username"
                 textContentType="username"
                 returnKeyType="next"
-                accessibilityLabel="NIM Mahasiswa"
-                placeholder="Contoh: 2209106042"
+                accessibilityLabel="NIM"
+                placeholder="2509116041"
                 placeholderTextColor={palette.outline}
                 style={[styles.input, { color: palette.onSurface }]}
               />
@@ -181,7 +168,7 @@ export default function LoginScreen() {
 
           <View style={styles.fieldGroup}>
             <Text style={[styles.label, { color: palette.onSurface }]}>
-              Kata Sandi AIS
+              Kata Sandi
             </Text>
             <View
               style={[
@@ -206,8 +193,8 @@ export default function LoginScreen() {
                 textContentType="password"
                 returnKeyType="done"
                 onSubmitEditing={handleSubmit}
-                accessibilityLabel="Kata Sandi AIS"
-                placeholder="Masukkan kata sandi AIS"
+                accessibilityLabel="Kata Sandi"
+                placeholder="Masukkan kata sandi"
                 placeholderTextColor={palette.outline}
                 style={[styles.input, { color: palette.onSurface }]}
               />
@@ -229,9 +216,6 @@ export default function LoginScreen() {
                 />
               </Pressable>
             </View>
-            <Text style={[styles.helper, { color: palette.onSurfaceVariant }]}>
-              Sandi diverifikasi ke AIS dan tidak disimpan.
-            </Text>
           </View>
 
           <MotionPressable
@@ -239,15 +223,15 @@ export default function LoginScreen() {
             disabled={loading}
             accessibilityRole="button"
             accessibilityState={{ disabled: loading, busy: loading }}
-            accessibilityLabel="Masuk dengan AIS"
-            style={{ opacity: loading ? 0.72 : 1 }}
+            accessibilityLabel="Masuk"
+            style={{ opacity: loading ? 0.78 : 1 }}
           >
             <GlossySurface radius={Radius.full} style={styles.submitBtn}>
               {loading ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : null}
               <Text style={styles.submitText}>
-                {loading ? 'Memverifikasi AIS...' : 'Masuk dengan AIS'}
+                {loading ? 'Memproses...' : 'Masuk'}
               </Text>
               {!loading ? (
                 <MaterialIcons
@@ -259,36 +243,7 @@ export default function LoginScreen() {
               ) : null}
             </GlossySurface>
           </MotionPressable>
-
-          <MotionPressable
-            onPress={handleFillDemo}
-            accessibilityRole="button"
-            accessibilityLabel="Isi akun uji demo AIS"
-            style={[
-              styles.demoBtn,
-              {
-                backgroundColor: palette.primarySoft,
-                borderColor: palette.surfaceContainerHigh,
-              },
-            ]}
-          >
-            <MaterialIcons
-              name="auto-fix-high"
-              size={16}
-              color={palette.primary}
-              importantForAccessibility="no"
-            />
-            <Text style={[styles.demoText, { color: palette.primary }]}>
-              Pakai Akun Demo
-            </Text>
-          </MotionPressable>
-        </View>
-
-        <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: palette.onSurfaceVariant }]}>
-            Khusus mahasiswa aktif Fakultas Teknik Universitas Mulawarman
-          </Text>
-        </View>
+        </LiquidGlassSurface>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -299,43 +254,45 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: Spacing.pageMargin,
-    justifyContent: 'center',
-    gap: Spacing.xl,
+    justifyContent: 'space-between',
+    gap: Spacing.lg,
   },
   brandSection: {
     alignItems: 'center',
     gap: 8,
+    paddingTop: 8,
+    paddingBottom: 16,
   },
   logoEmblem: {
-    width: 64,
-    height: 64,
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.16,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
   },
   brandTag: {
+    color: 'rgba(255, 255, 255, 0.92)',
     fontSize: 12,
     fontFamily: FontFamily.bold,
     letterSpacing: 1,
+    marginTop: 4,
   },
   heroTitle: {
+    color: '#FFFFFF',
     fontSize: 28,
     fontFamily: FontFamily.extraBold,
-    letterSpacing: -0.6,
-    textAlign: 'center',
-  },
-  heroDesc: {
-    fontSize: 14,
-    fontFamily: FontFamily.medium,
-    lineHeight: 21,
-    textAlign: 'center',
-    maxWidth: 310,
+    letterSpacing: -0.5,
   },
   card: {
-    borderRadius: Radius.xl,
-    borderWidth: 1,
     padding: Spacing.xl,
     gap: Spacing.lg,
+    marginBottom: 'auto',
   },
   errorBox: {
     borderRadius: Radius.md,
@@ -363,27 +320,25 @@ const styles = StyleSheet.create({
     paddingRight: 4,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
+    overflow: 'hidden',
   },
   input: {
     flex: 1,
+    minWidth: 0,
     fontSize: 15,
     fontFamily: FontFamily.medium,
     paddingVertical: 10,
   },
   eyeButton: {
-    minWidth: TouchTarget.min,
-    minHeight: TouchTarget.min,
+    width: 44,
+    height: 44,
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  helper: {
-    fontSize: 12,
-    fontFamily: FontFamily.regular,
-    lineHeight: 16,
-  },
   submitBtn: {
-    minHeight: 54,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -394,25 +349,5 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 15,
     fontFamily: FontFamily.bold,
-  },
-  demoBtn: {
-    minHeight: 46,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: Spacing.md,
-  },
-  demoText: {
-    fontSize: 12,
-    fontFamily: FontFamily.bold,
-  },
-  footer: { alignItems: 'center' },
-  footerText: {
-    fontSize: 12,
-    fontFamily: FontFamily.medium,
-    textAlign: 'center',
   },
 });
