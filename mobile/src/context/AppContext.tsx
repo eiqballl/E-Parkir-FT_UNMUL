@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { ActivityIndicator, View, useColorScheme } from 'react-native';
 import { Colors, ThemePalette } from '../constants/theme';
 import { INITIAL_PARKING_AREAS } from '../data/parkingData';
 import { ApiHttpError, eparkirApi } from '../services/api';
@@ -57,8 +57,6 @@ interface AppContextValue {
   setSelectedTrendAreaId: (id: string) => void;
   selectedMapAreaId: string;
   setSelectedMapAreaId: (id: string) => void;
-  vehicleFilter: VehicleFilter;
-  setVehicleFilter: (filter: VehicleFilter) => void;
   defaultVehicle: VehicleFilter;
   hasChosenDefaultVehicle: boolean;
   setDefaultVehicle: (vehicle: VehicleFilter) => void;
@@ -92,7 +90,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState(true);
   const [selectedTrendAreaId, setSelectedTrendAreaId] = useState('gedung-c-motor');
   const [selectedMapAreaId, setSelectedMapAreaId] = useState('gedung-c-motor');
-  const [vehicleFilter, setVehicleFilter] = useState<VehicleFilter>('all');
   const [defaultVehicle, setDefaultVehicleState] = useState<VehicleFilter>('all');
   const [hasChosenDefaultVehicle, setHasChosenDefaultVehicle] = useState(false);
 
@@ -155,7 +152,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           savedDefaultVehicle === 'all'
         ) {
           setDefaultVehicleState(savedDefaultVehicle);
-          setVehicleFilter(savedDefaultVehicle);
           setHasChosenDefaultVehicle(true);
         }
         if (savedAreas) {
@@ -183,7 +179,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const setDefaultVehicle = (vehicle: VehicleFilter) => {
     setDefaultVehicleState(vehicle);
-    setVehicleFilter(vehicle);
     setHasChosenDefaultVehicle(true);
     AsyncStorage.setItem(DEFAULT_VEHICLE_KEY, vehicle).catch(() => {});
   };
@@ -249,8 +244,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSelectedTrendAreaId,
         selectedMapAreaId,
         setSelectedMapAreaId,
-        vehicleFilter,
-        setVehicleFilter,
         defaultVehicle,
         hasChosenDefaultVehicle,
         setDefaultVehicle,
@@ -262,7 +255,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         refreshAreas,
       }}
     >
-      {children}
+      {isHydrating ? (
+        <View
+          style={{
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: palette.background,
+          }}
+        >
+          <ActivityIndicator size="small" color={palette.primary} />
+        </View>
+      ) : (
+        children
+      )}
     </AppContext.Provider>
   );
 }

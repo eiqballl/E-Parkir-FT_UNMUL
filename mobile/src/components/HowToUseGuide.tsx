@@ -29,7 +29,7 @@ if (
 const GUIDE_STEPS = [
   'Pilih jenis kendaraanmu',
   'Lihat area yang masih kosong',
-  'Ketuk area untuk melihat denah parkirnya',
+  'Ketuk area untuk melihat peta parkirnya',
 ] as const;
 
 interface HowToUseGuideProps {

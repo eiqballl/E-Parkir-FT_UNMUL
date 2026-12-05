@@ -51,7 +51,7 @@ export default function PetaScreen() {
     mapMode,
     setMapMode,
     palette,
-    vehicleFilter,
+    defaultVehicle,
     selectedMapAreaId: selectedAreaId,
     setSelectedMapAreaId: setSelectedAreaId,
   } = useApp();
@@ -93,10 +93,10 @@ export default function PetaScreen() {
 
   const filteredAreas = useMemo(() => {
     const matching = orderedAreas.filter(
-      (area) => vehicleFilter === 'all' || area.vehicle === vehicleFilter
+      (area) => defaultVehicle === 'all' || area.vehicle === defaultVehicle
     );
     return matching.length > 0 ? matching : orderedAreas;
-  }, [orderedAreas, vehicleFilter]);
+  }, [orderedAreas, defaultVehicle]);
 
   useEffect(() => {
     if (
@@ -267,7 +267,7 @@ export default function PetaScreen() {
               areas={filteredAreas}
               selectedAreaId={selectedArea.id}
               onSelectArea={setSelectedAreaId}
-              vehicleFilter={vehicleFilter}
+              vehicleFilter={defaultVehicle}
             />
           ) : (
             <>

@@ -59,7 +59,7 @@ export function LotMap({
           source={layout.image}
           resizeMode="contain"
           style={StyleSheet.absoluteFill}
-          accessibilityLabel={`Denah tampak atas ${layout.label}`}
+          accessibilityLabel={`Peta tampak atas ${layout.label}`}
         />
       ) : (
         <View pointerEvents="none" style={styles.placeholderBase}>

@@ -135,7 +135,7 @@ function YouTubeTabButton({
   focused: boolean;
   onPress: () => void;
 }) {
-  const { palette } = useApp();
+  const { isDark, palette } = useApp();
 
   const activeLayerStyle = useAnimatedStyle(() => {
     if (pageWidth <= 0) {
@@ -222,7 +222,7 @@ function YouTubeTabButton({
 
 function SwipeableTabsShell() {
   const { state, navigation, descriptors } = Navigator.useContext();
-  const { palette } = useApp();
+  const { isDark, palette } = useApp();
   const { width: windowWidth } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState(0);
   const pageWidth = measuredWidth > 0 ? measuredWidth : windowWidth;
@@ -452,6 +452,17 @@ function SwipeableTabsShell() {
         })}
       </Animated.ScrollView>
 
+      {/* Dark mode bottom scrim behind navbar */}
+      {isDark ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[...palette.navScrim]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={styles.navScrim}
+        />
+      ) : null}
+
       {/* Floating YouTube-Style Liquid Glass Capsule Bar */}
       <View
         pointerEvents="box-none"
@@ -483,7 +494,9 @@ function SwipeableTabsShell() {
                     {
                       borderColor: reduceTransparency
                         ? palette.primary
-                        : palette.tabPillBorder,
+                        : isDark
+                          ? palette.activeTabBorder
+                          : palette.tabPillBorder,
                     },
                   ]}
                 >
@@ -493,6 +506,14 @@ function SwipeableTabsShell() {
                       style={[
                         StyleSheet.absoluteFill,
                         { backgroundColor: palette.primarySoft },
+                      ]}
+                    />
+                  ) : isDark ? (
+                    <View
+                      pointerEvents="none"
+                      style={[
+                        StyleSheet.absoluteFill,
+                        { backgroundColor: palette.activeTabFill },
                       ]}
                     />
                   ) : (
@@ -555,6 +576,14 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   root: { flex: 1, position: 'relative' },
   pager: { flex: 1 },
+  navScrim: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 110,
+    zIndex: 20,
+  },
   floatingDockWrap: {
     position: 'absolute',
     left: 16,

@@ -40,6 +40,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import {
   AREA_TRENDS,
+  computeCrowdLevel,
   getCurrentWitaTimeContext,
   getStatusVisual,
 } from '../../data/parkingData';
@@ -86,14 +87,14 @@ export default function BerandaScreen() {
     areas,
     lastUpdated,
     syncStatus,
+    isDark,
     palette,
-    vehicleFilter,
-    setVehicleFilter,
     defaultVehicle,
     hasChosenDefaultVehicle,
     setDefaultVehicle,
     refreshAreas,
     setSelectedMapAreaId,
+    setSelectedTrendAreaId,
   } = useApp();
   const router = useRouter();
   const reducedMotion = Boolean(useReducedMotion());
@@ -108,7 +109,7 @@ export default function BerandaScreen() {
 
   const activeFilterIndex = Math.max(
     0,
-    FILTER_OPTIONS.findIndex((opt) => opt.id === vehicleFilter)
+    FILTER_OPTIONS.findIndex((opt) => opt.id === defaultVehicle)
   );
   const segmentWidth =
     filterBarWidth > Spacing.xs * 2
@@ -158,9 +159,9 @@ export default function BerandaScreen() {
   const filteredAreas = useMemo(
     () =>
       areas.filter(
-        (area) => vehicleFilter === 'all' || area.vehicle === vehicleFilter
+        (area) => defaultVehicle === 'all' || area.vehicle === defaultVehicle
       ),
-    [areas, vehicleFilter]
+    [areas, defaultVehicle]
   );
 
   // Urutan daftar: slot kosong terbanyak di atas, area Penuh paling bawah
@@ -185,6 +186,32 @@ export default function BerandaScreen() {
   const recommendedStatus = recommendedArea
     ? getStatusVisual(recommendedArea.status, palette)
     : getStatusVisual('Tersedia', palette);
+
+  const trendTargetArea = recommendedArea ?? filteredAreas[0] ?? areas[0];
+  const trendHintText = useMemo(() => {
+    if (!trendTargetArea) return 'Lihat jam ramai dan sepi';
+    const { dayCode, hourIndex } = getCurrentWitaTimeContext();
+    const points = AREA_TRENDS[trendTargetArea.id]?.days[dayCode];
+    if (!points || points.length === 0) return 'Lihat jam ramai dan sepi';
+
+    const currentPt = points[hourIndex];
+    if (!currentPt) return 'Lihat jam ramai dan sepi';
+
+    const areaShortName = trendTargetArea.name.replace('Parkiran ', '');
+    const currentLevel = computeCrowdLevel(currentPt.pct);
+    if (currentLevel === 'Sepi') {
+      return `${areaShortName} sedang sepi sekarang`;
+    }
+
+    const nextQuietPt = points
+      .slice(hourIndex + 1)
+      .find((pt) => computeCrowdLevel(pt.pct) === 'Sepi');
+    if (nextQuietPt) {
+      return `${areaShortName} biasanya sepi lagi sekitar ${nextQuietPt.hour}`;
+    }
+
+    return 'Lihat jam ramai dan sepi';
+  }, [trendTargetArea]);
 
   const witaLabel = useMemo(() => {
     if (lastUpdated && lastUpdated.trim().length > 0) {
@@ -223,27 +250,32 @@ export default function BerandaScreen() {
     router.navigate('/peta');
   };
 
+  const openAreaInTrends = (areaId: string) => {
+    setSelectedTrendAreaId(areaId);
+    router.navigate('/tren');
+  };
+
   const displayUserName =
     user?.name && user.name.trim().length > 0 ? user.name.trim() : 'Mahasiswa';
 
   const sectionTitle =
-    vehicleFilter === 'motor'
+    defaultVehicle === 'motor'
       ? 'Semua area motor'
-      : vehicleFilter === 'mobil'
+      : defaultVehicle === 'mobil'
         ? 'Semua area mobil'
         : 'Semua area';
 
   const recommendationSubtitle =
-    vehicleFilter === 'motor'
+    defaultVehicle === 'motor'
       ? 'Parkir motor terbaik sekarang'
-      : vehicleFilter === 'mobil'
+      : defaultVehicle === 'mobil'
         ? 'Parkir mobil terbaik sekarang'
         : 'Parkir terbaik sekarang';
 
   const emptyFullMessage =
-    vehicleFilter === 'motor'
+    defaultVehicle === 'motor'
       ? 'Semua area motor sedang penuh'
-      : vehicleFilter === 'mobil'
+      : defaultVehicle === 'mobil'
         ? 'Semua area mobil sedang penuh'
         : 'Semua area parkir sedang penuh';
 
@@ -252,9 +284,9 @@ export default function BerandaScreen() {
       ? 'two-wheeler'
       : recommendedArea?.vehicle === 'mobil'
         ? 'directions-car'
-        : vehicleFilter === 'motor'
+        : defaultVehicle === 'motor'
           ? 'two-wheeler'
-          : vehicleFilter === 'mobil'
+          : defaultVehicle === 'mobil'
             ? 'directions-car'
             : 'local-parking';
 
@@ -405,11 +437,11 @@ export default function BerandaScreen() {
             ) : null}
 
             {FILTER_OPTIONS.map((option) => {
-              const active = vehicleFilter === option.id;
+              const active = defaultVehicle === option.id;
               return (
                 <Pressable
                   key={option.id}
-                  onPress={() => setVehicleFilter(option.id)}
+                  onPress={() => setDefaultVehicle(option.id)}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
                   accessibilityLabel={`Filter ${option.label}`}
@@ -446,18 +478,21 @@ export default function BerandaScreen() {
 
         {/* 4. Kartu "Saran untuk kamu" */}
         <LinearGradient
-          colors={[...palette.glossyGradient]}
+          colors={[...palette.promoCard.gradient]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={[styles.promoCard, Shadows.glossy]}
+          style={[
+            styles.promoCard,
+            isDark ? Shadows.glossyDark : Shadows.glossy,
+          ]}
         >
-          {/* Soft top-corner glass sheen */}
+          {/* Thin top-edge glass highlight (56px, 14% opacity) */}
           <LinearGradient
             pointerEvents="none"
-            colors={[...palette.promoCard.cornerSheen]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0.78, y: 0.65 }}
-            style={StyleSheet.absoluteFill}
+            colors={[...palette.promoCard.topHighlight]}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={styles.promoTopHighlight}
           />
 
           <View style={styles.promoTopRow}>
@@ -511,7 +546,7 @@ export default function BerandaScreen() {
                   style={[styles.promoAreaName, { color: palette.promoCard.text }]}
                 >
                   {recommendedArea.name.replace('Parkiran ', '')}
-                  {vehicleFilter === 'all'
+                  {defaultVehicle === 'all'
                     ? ` · ${recommendedArea.vehicleLabel}`
                     : ''}
                 </Text>
@@ -558,7 +593,7 @@ export default function BerandaScreen() {
                 scaleTo={0.97}
                 onPress={() => openAreaInMap(recommendedArea.id)}
                 accessibilityRole="button"
-                accessibilityLabel={`Lihat denah ${recommendedArea.name} ${recommendedArea.vehicleLabel}, ${recommendedArea.availableSlots} dari ${recommendedArea.totalSlots} tempat kosong`}
+                accessibilityLabel={`Lihat peta ${recommendedArea.name} ${recommendedArea.vehicleLabel}, ${recommendedArea.availableSlots} dari ${recommendedArea.totalSlots} tempat kosong`}
                 style={[
                   styles.promoCtaBtn,
                   {
@@ -580,7 +615,7 @@ export default function BerandaScreen() {
                     { color: palette.promoCard.ctaText },
                   ]}
                 >
-                  Lihat denah
+                  Lihat peta
                 </Text>
                 <MaterialIcons
                   name="chevron-right"
@@ -608,6 +643,92 @@ export default function BerandaScreen() {
             </View>
           )}
         </LinearGradient>
+
+        {/* Tautan cepat ke layar Jam sibuk (tab tren) */}
+        {trendTargetArea ? (
+          <MotionPressable
+            scaleTo={0.985}
+            onPress={() => openAreaInTrends(trendTargetArea.id)}
+            accessibilityRole="button"
+            accessibilityLabel={`Lihat jam sibuk ${trendTargetArea.name}`}
+            style={[
+              styles.trendLinkCard,
+              {
+                backgroundColor: isDark
+                  ? palette.cardSurfaceTop
+                  : palette.rowGlass.bg,
+                borderColor: isDark
+                  ? palette.cardBorder
+                  : palette.rowGlass.border,
+              },
+              Shadows.card,
+            ]}
+          >
+            {isDark ? (
+              <>
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={[palette.cardSurfaceTop, palette.cardSurfaceBottom]}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.trendLinkSpecular,
+                    { backgroundColor: palette.cardSpecularRim },
+                  ]}
+                />
+              </>
+            ) : null}
+            <View
+              style={[
+                styles.trendLinkIconCircle,
+                {
+                  backgroundColor: palette.rowGlass.iconBg,
+                  borderColor: palette.rowGlass.iconBorder,
+                },
+              ]}
+            >
+              <MaterialIcons
+                name="schedule"
+                size={18}
+                color={palette.trendLink.titleColor}
+                importantForAccessibility="no"
+              />
+            </View>
+
+            <View style={styles.trendLinkTextCol}>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.trendLinkTitle,
+                  { color: palette.trendLink.titleColor },
+                ]}
+              >
+                Lihat jam sibuk
+              </Text>
+              <Text
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                style={[
+                  styles.trendLinkSubtitle,
+                  { color: palette.trendLink.subtitleColor },
+                ]}
+              >
+                {trendHintText}
+              </Text>
+            </View>
+
+            <MaterialIcons
+              name="chevron-right"
+              size={20}
+              color={palette.trendLink.subtitleColor}
+              importantForAccessibility="no"
+            />
+          </MotionPressable>
+        ) : null}
 
         {syncStatus === 'cached' && (
           <StateBanner
@@ -638,7 +759,7 @@ export default function BerandaScreen() {
             type="empty"
             title="Tidak ada area untuk filter ini"
             actionLabel="Lihat Semua"
-            onAction={() => setVehicleFilter('all')}
+            onAction={() => setDefaultVehicle('all')}
           />
         ) : (
           <View style={styles.areaList}>
@@ -646,7 +767,7 @@ export default function BerandaScreen() {
               <ParkingAreaCard
                 key={area.id}
                 area={area}
-                showVehicleSuffix={vehicleFilter === 'all'}
+                showVehicleSuffix={defaultVehicle === 'all'}
                 onPress={() => openAreaInMap(area.id)}
               />
             ))}
@@ -745,6 +866,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
   },
+  promoTopHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 56,
+  },
   promoTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -835,6 +963,52 @@ const styles = StyleSheet.create({
   promoFullTitle: {
     fontSize: 18,
     fontFamily: FontFamily.bold,
+  },
+  trendLinkCard: {
+    width: '100%',
+    minHeight: 60,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.md + 2,
+    paddingVertical: Spacing.sm + 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  trendLinkSpecular: {
+    position: 'absolute',
+    top: 0,
+    left: 16,
+    right: 16,
+    height: 1,
+  },
+  trendLinkIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  trendLinkTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  trendLinkTitle: {
+    fontSize: 14,
+    lineHeight: 18,
+    fontFamily: FontFamily.bold,
+  },
+  trendLinkSubtitle: {
+    fontSize: 12,
+    lineHeight: 17,
+    paddingVertical: 1,
+    fontFamily: FontFamily.medium,
+    fontVariant: ['tabular-nums'],
   },
   sectionHeader: {
     flexDirection: 'row',
