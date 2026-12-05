@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -29,6 +30,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import appConfig from '../../app.json';
 import { LiquidGlassSurface } from '../components/LiquidGlassSurface';
 import { MotionPressable } from '../components/MotionPressable';
 import { OrangeWaveBackground } from '../components/OrangeWaveBackground';
@@ -89,8 +91,41 @@ export default function LoginScreen() {
   );
   const [buttonWidth, setButtonWidth] = useState(320);
   const [reduceTransparency, setReduceTransparency] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const rawVersion = appConfig?.expo?.version ?? '1.0';
+  const appVersion =
+    rawVersion.endsWith('.0') && rawVersion.split('.').length === 3
+      ? rawVersion.slice(0, -2)
+      : rawVersion;
+
+  useEffect(() => {
+    const showEvent =
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent =
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () =>
+      setKeyboardVisible(true)
+    );
+    const hideSub = Keyboard.addListener(hideEvent, () =>
+      setKeyboardVisible(false)
+    );
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const handleOpenForgotPassword = () => {
+    // TODO: ganti ke alamat resmi AIS Unmul bila sudah dikonfirmasi
+    router.push('/pengaturan/hubungi-admin');
+  };
+
+  const handleOpenSupport = () => {
+    router.push('/pengaturan/hubungi-admin');
+  };
 
   const logoEntranceStyle = useEntranceMotion(0, reducedMotion);
   const titleEntranceStyle = useEntranceMotion(90, reducedMotion);
@@ -670,6 +705,24 @@ export default function LoginScreen() {
                   />
                 </Pressable>
               </Animated.View>
+              <Pressable
+                onPress={handleOpenForgotPassword}
+                accessibilityRole="button"
+                accessibilityLabel="Lupa kata sandi? Hubungi admin"
+                style={({ pressed }) => [
+                  styles.forgotBtn,
+                  { opacity: pressed ? 0.72 : 1 },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.forgotText,
+                    { color: glass.forgotPasswordColor },
+                  ]}
+                >
+                  Lupa kata sandi?
+                </Text>
+              </Pressable>
             </View>
 
             <MotionPressable
@@ -737,6 +790,36 @@ export default function LoginScreen() {
             </Text>
           </LiquidGlassSurface>
         </Animated.View>
+
+        {!keyboardVisible ? (
+          <View style={styles.footerBlock}>
+            <View style={styles.footerHelpRow}>
+              <Text
+                style={[styles.footerPrompt, { color: glass.footerMuted }]}
+              >
+                Butuh bantuan?
+              </Text>
+              <Pressable
+                onPress={handleOpenSupport}
+                accessibilityRole="button"
+                accessibilityLabel="Butuh bantuan? Hubungi admin"
+                style={({ pressed }) => [
+                  styles.footerLinkBtn,
+                  { opacity: pressed ? 0.72 : 1 },
+                ]}
+              >
+                <Text
+                  style={[styles.footerLinkText, { color: glass.footerLink }]}
+                >
+                  Hubungi admin
+                </Text>
+              </Pressable>
+            </View>
+            <Text style={[styles.footerVersion, { color: glass.footerMuted }]}>
+              Fakultas Teknik Universitas Mulawarman, versi {appVersion}
+            </Text>
+          </View>
+        ) : null}
       </ScrollView>
 
       {/* Smooth theme transition overlay */}
@@ -919,5 +1002,47 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.medium,
     textAlign: 'center',
     marginTop: -4,
+  },
+  forgotBtn: {
+    alignSelf: 'flex-end',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingLeft: 8,
+    marginTop: -2,
+    marginBottom: -8,
+  },
+  forgotText: {
+    fontSize: 13,
+    fontFamily: FontFamily.bold,
+  },
+  footerBlock: {
+    alignItems: 'center',
+    gap: 2,
+    paddingTop: 4,
+  },
+  footerHelpRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  footerPrompt: {
+    fontSize: 13,
+    fontFamily: FontFamily.regular,
+  },
+  footerLinkBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  footerLinkText: {
+    fontSize: 13,
+    fontFamily: FontFamily.bold,
+  },
+  footerVersion: {
+    fontSize: 11,
+    fontFamily: FontFamily.regular,
+    textAlign: 'center',
+    marginTop: -6,
   },
 });
