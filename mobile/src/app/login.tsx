@@ -365,13 +365,16 @@ export default function LoginScreen() {
 
   const themeBtnTop =
     Platform.OS === 'web' ? 14 : Math.max(insets.top + 8, 14);
+  const slotPatternMaxBottom = Math.max(insets.top + 38, 48) + 8 + 64 + 8;
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.container, { backgroundColor: palette.background }]}
-    >
-      <OrangeWaveBackground />
+    <View style={[styles.container, { backgroundColor: palette.background }]}>
+      <OrangeWaveBackground animated slotMaxBottom={slotPatternMaxBottom} />
+
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.keyboardWrap}
+      >
 
       {/* Glass Theme Toggle Button (Top-Right) */}
       <MotionPressable
@@ -607,7 +610,7 @@ export default function LoginScreen() {
                   textContentType="username"
                   returnKeyType="next"
                   accessibilityLabel="NIM"
-                  placeholder="2509116041"
+                  placeholder="Masukkan NIM"
                   placeholderTextColor={glass.inputPlaceholder}
                   style={[styles.input, { color: palette.onSurface }]}
                 />
@@ -831,12 +834,14 @@ export default function LoginScreen() {
           themeFadeOverlayStyle,
         ]}
       />
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, position: 'relative' },
+  keyboardWrap: { flex: 1 },
   themeToggleBtn: {
     position: 'absolute',
     right: 16,

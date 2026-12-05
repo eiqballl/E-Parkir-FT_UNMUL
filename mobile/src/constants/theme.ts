@@ -1,5 +1,13 @@
 import { Platform } from 'react-native';
 
+/** Opasitas latar belakang animasi Login (terang vs gelap) — makin besar makin terlihat */
+export const ORB_OPACITY_LIGHT = [0.29, 0.21, 0.28] as const; // Opasitas 3 bola cahaya mode terang (maks 0.29)
+export const ORB_OPACITY_DARK = [0.18, 0.17, 0.11] as const; // Opasitas 3 bola cahaya mode gelap (maks 0.18)
+export const WAVE_BACK_OPACITY_LIGHT = 0.36; // Opasitas gelombang belakang header mode terang
+export const WAVE_BACK_OPACITY_DARK = 0.44; // Opasitas gelombang belakang header mode gelap
+export const WAVE_BOTTOM_OPACITY_LIGHT = 0.12; // Opasitas gelombang bawah mode terang
+export const WAVE_BOTTOM_OPACITY_DARK = 0.10; // Opasitas gelombang bawah mode gelap
+
 export const FontFamily = {
   regular: 'PlusJakartaSans_400Regular',
   medium: 'PlusJakartaSans_500Medium',
@@ -99,10 +107,12 @@ export const Colors = {
     tabPillTint: 'rgba(244, 98, 36, 0.16)',
     loginGlass: {
       waveTopGradient: ['#CF4807', '#A8330A'] as const,
+      waveBackColor: '#9A2E07',
+      waveBackOpacity: WAVE_BACK_OPACITY_LIGHT,
       waveBottomColor: '#F46224',
-      waveBottomOpacity: 0.12,
+      waveBottomOpacity: WAVE_BOTTOM_OPACITY_LIGHT,
       orbColors: ['#FF8A54', '#FF6A2E', '#FFB38A'] as const,
-      orbOpacities: [0.42, 0.30, 0.40] as const,
+      orbOpacities: ORB_OPACITY_LIGHT,
       cardBg: 'rgba(255, 255, 255, 0.66)',
       cardBorder: 'rgba(255, 255, 255, 0.90)',
       specularRim: [
@@ -151,6 +161,9 @@ export const Colors = {
       forgotPasswordColor: '#B93A0A',
       footerMuted: '#475569',
       footerLink: '#A8330A',
+      slotLine: '#FFFFFF',
+      slotVehicle: '#FFFFFF',
+      slotWindshield: '#B93A0A',
     },
     promoCard: {
       gradient: ['#CF4807', '#A8330A'] as const,
@@ -299,10 +312,12 @@ export const Colors = {
     tabPillTint: 'rgba(255, 138, 84, 0.20)',
     loginGlass: {
       waveTopGradient: ['#C94506', '#8C2D03'] as const,
+      waveBackColor: '#6E2102',
+      waveBackOpacity: WAVE_BACK_OPACITY_DARK,
       waveBottomColor: '#F46224',
-      waveBottomOpacity: 0.10,
+      waveBottomOpacity: WAVE_BOTTOM_OPACITY_DARK,
       orbColors: ['#FF8A54', '#E85315', '#FF8A54'] as const,
-      orbOpacities: [0.26, 0.24, 0.16] as const,
+      orbOpacities: ORB_OPACITY_DARK,
       cardBg: 'rgba(22, 25, 34, 0.62)',
       cardBorder: 'rgba(255, 255, 255, 0.14)',
       specularRim: [
@@ -351,6 +366,9 @@ export const Colors = {
       forgotPasswordColor: '#FF8A54',
       footerMuted: '#94A3B8',
       footerLink: '#FF8A54',
+      slotLine: '#FFFFFF',
+      slotVehicle: '#FFFFFF',
+      slotWindshield: '#A8330A',
     },
     promoCard: {
       gradient: ['#C94506', '#8C2D03'] as const,
