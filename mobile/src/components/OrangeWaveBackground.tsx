@@ -133,58 +133,53 @@ function FloatingOrb({
 const ORB_LAYOUTS = [
   {
     id: 'orbGrad1',
-    size: 290,
-    top: '39%' as DimensionValue,
-    left: '19%' as DimensionValue,
-    dx: 10,
-    dy: -12,
+    size: 190,
+    top: '44%' as DimensionValue,
+    left: '16%' as DimensionValue,
+    dx: 9,
+    dy: -10,
     cycleMsX: 9200,
     cycleMsY: 11400,
     delayMs: 0,
   },
   {
     id: 'orbGrad2',
-    size: 260,
-    top: '50%' as DimensionValue,
-    left: '84%' as DimensionValue,
-    dx: -12,
-    dy: 10,
+    size: 210,
+    top: '56%' as DimensionValue,
+    left: '86%' as DimensionValue,
+    dx: -11,
+    dy: 9,
     cycleMsX: 12000,
     cycleMsY: 8800,
     delayMs: 700,
   },
   {
     id: 'orbGrad3',
-    size: 220,
-    top: '67%' as DimensionValue,
+    size: 170,
+    top: '74%' as DimensionValue,
     left: '26%' as DimensionValue,
-    dx: 9,
-    dy: 11,
-    cycleMsX: 13600,
+    dx: 8,
+    dy: 10,
+    cycleMsX: 13200,
     cycleMsY: 10200,
     delayMs: 1400,
-  },
-  {
-    id: 'orbGrad4',
-    size: 190,
-    top: '73%' as DimensionValue,
-    left: '73%' as DimensionValue,
-    dx: -8,
-    dy: -9,
-    cycleMsX: 10400,
-    cycleMsY: 13200,
-    delayMs: 2100,
   },
 ] as const;
 
 export function OrangeWaveBackground() {
-  const { isDark, palette } = useApp();
-  const { orbColors, orbOpacities } = palette.loginGlass;
+  const { palette } = useApp();
+  const {
+    waveTopGradient,
+    waveBottomColor,
+    waveBottomOpacity,
+    orbColors,
+    orbOpacities,
+  } = palette.loginGlass;
   const reducedMotion = Boolean(useReducedMotion());
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {/* Soft radial orange light orbs behind the login glass card */}
+      {/* 3 soft radial orange light orbs behind the login glass card */}
       {ORB_LAYOUTS.map((orb, index) => (
         <FloatingOrb
           key={orb.id}
@@ -203,71 +198,39 @@ export function OrangeWaveBackground() {
         />
       ))}
 
-      {/* Top glossy orange multi-layered wave */}
+      {/* Top orange gradient header (~326px) with wavy bottom edge */}
       <Svg
         width="100%"
-        height={290}
-        viewBox="0 0 400 290"
+        height={326}
+        viewBox="0 0 400 326"
         preserveAspectRatio="none"
         style={styles.topWave}
       >
         <Defs>
           <SvgGradient id="waveGradMain" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0%" stopColor={isDark ? '#E85315' : '#FF844B'} />
-            <Stop offset="55%" stopColor={isDark ? '#C94602' : '#F46224'} />
-            <Stop offset="100%" stopColor={isDark ? '#8C2D03' : '#D14A06'} />
-          </SvgGradient>
-          <SvgGradient id="waveGradSoft" x1="0" y1="0" x2="1" y2="0.8">
-            <Stop
-              offset="0%"
-              stopColor={isDark ? '#FF7A3D' : '#FFA070'}
-              stopOpacity={isDark ? '0.22' : '0.35'}
-            />
-            <Stop
-              offset="100%"
-              stopColor={isDark ? '#D14A06' : '#F46224'}
-              stopOpacity={isDark ? '0.12' : '0.18'}
-            />
+            <Stop offset="0%" stopColor={waveTopGradient[0]} />
+            <Stop offset="100%" stopColor={waveTopGradient[1]} />
           </SvgGradient>
         </Defs>
 
-        {/* Soft trailing wave layer */}
         <Path
-          d="M0,0 L400,0 L400,222 C330,275 235,205 145,244 C72,276 28,255 0,235 Z"
-          fill="url(#waveGradSoft)"
-        />
-        {/* Primary glossy orange wave */}
-        <Path
-          d="M0,0 L400,0 L400,192 C318,242 230,175 135,214 C65,242 25,222 0,204 Z"
+          d="M0,0 L400,0 L400,268 C312,326 218,246 116,294 C54,322 20,302 0,286 Z"
           fill="url(#waveGradMain)"
         />
       </Svg>
 
-      {/* Subtle bottom-right warm wave accent */}
+      {/* Subtle second wave at screen bottom */}
       <Svg
         width="100%"
-        height={130}
-        viewBox="0 0 400 130"
+        height={136}
+        viewBox="0 0 400 136"
         preserveAspectRatio="none"
         style={styles.bottomWave}
       >
-        <Defs>
-          <SvgGradient id="waveGradBottom" x1="0" y1="0" x2="1" y2="1">
-            <Stop
-              offset="0%"
-              stopColor={isDark ? '#F46224' : '#FF9E6D'}
-              stopOpacity={isDark ? '0.10' : '0.16'}
-            />
-            <Stop
-              offset="100%"
-              stopColor={isDark ? '#B93C08' : '#F46224'}
-              stopOpacity={isDark ? '0.18' : '0.24'}
-            />
-          </SvgGradient>
-        </Defs>
         <Path
-          d="M0,130 L400,130 L400,32 C310,6 245,86 135,72 C62,62 22,95 0,115 Z"
-          fill="url(#waveGradBottom)"
+          d="M0,136 L400,136 L400,42 C310,10 232,92 126,74 C56,62 20,96 0,118 Z"
+          fill={waveBottomColor}
+          fillOpacity={waveBottomOpacity}
         />
       </Svg>
     </View>

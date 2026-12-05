@@ -1,7 +1,7 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -18,6 +18,7 @@ import {
 import Animated, {
   Easing,
   cancelAnimation,
+  interpolateColor,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -28,13 +29,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, {
-  Defs,
-  LinearGradient as SvgLinearGradient,
-  Path,
-  Stop,
-} from 'react-native-svg';
-import { GlossySurface } from '../components/GlossySurface';
 import { LiquidGlassSurface } from '../components/LiquidGlassSurface';
 import { MotionPressable } from '../components/MotionPressable';
 import { OrangeWaveBackground } from '../components/OrangeWaveBackground';
@@ -44,7 +38,6 @@ import {
   Radius,
   Shadows,
   Spacing,
-  TouchTarget,
 } from '../constants/theme';
 import { useApp } from '../context/AppContext';
 
@@ -83,7 +76,7 @@ function useEntranceMotion(delayMs: number, reducedMotion: boolean) {
 }
 
 export default function LoginScreen() {
-  const { palette, login } = useApp();
+  const { isDark, palette, login, setThemeMode } = useApp();
   const glass = palette.loginGlass;
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -108,6 +101,50 @@ export default function LoginScreen() {
   const nimScale = useSharedValue(1);
   const passwordScale = useSharedValue(1);
   const errorShakeX = useSharedValue(0);
+  const nimFocusProgress = useSharedValue(0);
+  const passwordFocusProgress = useSharedValue(0);
+  const themeIconRotate = useSharedValue(0);
+  const themeIconOpacity = useSharedValue(1);
+  const themeFadeOpacity = useSharedValue(0);
+  const prevIsDarkRef = useRef(isDark);
+
+  useEffect(() => {
+    if (prevIsDarkRef.current === isDark) return;
+    prevIsDarkRef.current = isDark;
+    if (reducedMotion) {
+      themeFadeOpacity.value = 0;
+      return;
+    }
+    themeFadeOpacity.value = 0.35;
+    themeFadeOpacity.value = withTiming(0, {
+      duration: 250,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [isDark, reducedMotion, themeFadeOpacity]);
+
+  const handleToggleTheme = () => {
+    if (!reducedMotion) {
+      themeIconRotate.value = 0;
+      themeIconRotate.value = withTiming(180, {
+        duration: 250,
+        easing: Easing.out(Easing.cubic),
+      });
+      themeIconOpacity.value = withSequence(
+        withTiming(0.2, { duration: 110 }),
+        withTiming(1, { duration: 140 })
+      );
+    }
+    setThemeMode(isDark ? 'light' : 'dark');
+  };
+
+  const themeIconAnimStyle = useAnimatedStyle(() => ({
+    opacity: themeIconOpacity.value,
+    transform: [{ rotate: `${themeIconRotate.value}deg` }],
+  }));
+
+  const themeFadeOverlayStyle = useAnimatedStyle(() => ({
+    opacity: themeFadeOpacity.value,
+  }));
 
   useEffect(() => {
     if (reducedMotion) {
@@ -172,6 +209,8 @@ export default function LoginScreen() {
     if (reducedMotion) {
       nimScale.value = 1;
       passwordScale.value = 1;
+      nimFocusProgress.value = focusedField === 'nim' ? 1 : 0;
+      passwordFocusProgress.value = focusedField === 'password' ? 1 : 0;
       return;
     }
 
@@ -183,7 +222,25 @@ export default function LoginScreen() {
       damping: 20,
       stiffness: 280,
     });
-  }, [focusedField, reducedMotion, nimScale, passwordScale]);
+    nimFocusProgress.value = withTiming(focusedField === 'nim' ? 1 : 0, {
+      duration: 160,
+      easing: Easing.out(Easing.cubic),
+    });
+    passwordFocusProgress.value = withTiming(
+      focusedField === 'password' ? 1 : 0,
+      {
+        duration: 160,
+        easing: Easing.out(Easing.cubic),
+      }
+    );
+  }, [
+    focusedField,
+    reducedMotion,
+    nimScale,
+    passwordScale,
+    nimFocusProgress,
+    passwordFocusProgress,
+  ]);
 
   useEffect(() => {
     if (!error || reducedMotion) {
@@ -211,10 +268,20 @@ export default function LoginScreen() {
 
   const nimFocusStyle = useAnimatedStyle(() => ({
     transform: [{ scale: nimScale.value }],
+    borderColor: interpolateColor(
+      nimFocusProgress.value,
+      [0, 1],
+      [glass.inputBorder, glass.inputFocusBorder]
+    ),
   }));
 
   const passwordFocusStyle = useAnimatedStyle(() => ({
     transform: [{ scale: passwordScale.value }],
+    borderColor: interpolateColor(
+      passwordFocusProgress.value,
+      [0, 1],
+      [glass.inputBorder, glass.inputFocusBorder]
+    ),
   }));
 
   const errorShakeStyle = useAnimatedStyle(() => ({
@@ -261,6 +328,9 @@ export default function LoginScreen() {
     }
   };
 
+  const themeBtnTop =
+    Platform.OS === 'web' ? 14 : Math.max(insets.top + 8, 14);
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -268,12 +338,49 @@ export default function LoginScreen() {
     >
       <OrangeWaveBackground />
 
+      {/* Glass Theme Toggle Button (Top-Right) */}
+      <MotionPressable
+        scaleTo={0.94}
+        onPress={handleToggleTheme}
+        accessibilityRole="button"
+        accessibilityLabel={
+          isDark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'
+        }
+        style={[
+          styles.themeToggleBtn,
+          {
+            top: themeBtnTop,
+            backgroundColor: reduceTransparency
+              ? palette.surface
+              : glass.themeBtnBg,
+            borderColor: reduceTransparency
+              ? palette.outlineVariant
+              : glass.themeBtnBorder,
+          },
+          Platform.OS === 'web' && !reduceTransparency
+            ? ({
+                backdropFilter: 'blur(16px)',
+                WebkitBackdropFilter: 'blur(16px)',
+              } as ViewStyle)
+            : null,
+        ]}
+      >
+        <Animated.View style={themeIconAnimStyle}>
+          <MaterialIcons
+            name={isDark ? 'light-mode' : 'dark-mode'}
+            size={22}
+            color={reduceTransparency ? palette.onSurface : glass.themeBtnIcon}
+            importantForAccessibility="no"
+          />
+        </Animated.View>
+      </MotionPressable>
+
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingTop: Math.max(insets.top + 32, 42),
+            paddingTop: Math.max(insets.top + 38, 48),
             paddingBottom: Math.max(insets.bottom + 24, 32),
           },
         ]}
@@ -292,12 +399,9 @@ export default function LoginScreen() {
                 logoFloatStyle,
               ]}
             >
-              <MaterialIcons
-                name="local-parking"
-                size={30}
-                color={glass.emblemIcon}
-                importantForAccessibility="no"
-              />
+              <Text style={[styles.logoLetter, { color: glass.emblemIcon }]}>
+                P
+              </Text>
             </Animated.View>
           </Animated.View>
 
@@ -324,6 +428,17 @@ export default function LoginScreen() {
             >
               Masuk
             </Text>
+            <Text
+              style={[
+                styles.heroSub,
+                {
+                  color: glass.heroSub,
+                  textShadowColor: glass.heroTextShadow,
+                },
+              ]}
+            >
+              Pakai NIM dan kata sandi AIS Unmul
+            </Text>
           </Animated.View>
         </View>
 
@@ -331,9 +446,9 @@ export default function LoginScreen() {
         <Animated.View style={[styles.cardWrapper, cardEntranceStyle]}>
           <LiquidGlassSurface
             elevated
-            variant="card"
+            variant="bar"
             showSpecularRim
-            borderRadius={Radius.xl}
+            borderRadius={28}
             style={[
               styles.card,
               Shadows.loginCard,
@@ -343,6 +458,16 @@ export default function LoginScreen() {
                     borderColor: glass.cardBorder,
                     borderWidth: 1,
                   }
+                : {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.outlineVariant,
+                    borderWidth: 1,
+                  },
+              Platform.OS === 'web' && !reduceTransparency
+                ? ({
+                    backdropFilter: 'blur(28px) saturate(150%)',
+                    WebkitBackdropFilter: 'blur(28px) saturate(150%)',
+                  } as ViewStyle)
                 : null,
             ]}
           >
@@ -561,7 +686,12 @@ export default function LoginScreen() {
                   if (w > 0 && w !== buttonWidth) setButtonWidth(w);
                 }}
               >
-                <GlossySurface radius={Radius.full} style={styles.submitBtn}>
+                <LinearGradient
+                  colors={[...glass.submitGradient]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={[styles.submitBtn, Shadows.loginSubmit]}
+                >
                   {!loading && !reducedMotion && (
                     <Animated.View
                       pointerEvents="none"
@@ -575,39 +705,13 @@ export default function LoginScreen() {
                       />
                     </Animated.View>
                   )}
-                  <Svg
+                  <LinearGradient
                     pointerEvents="none"
-                    width="100%"
-                    height="100%"
-                    viewBox="0 0 320 52"
-                    preserveAspectRatio="none"
-                    style={styles.buttonConvexOverlay}
-                  >
-                    <Defs>
-                      <SvgLinearGradient
-                        id="btnConvexSheen"
-                        x1="0"
-                        y1="0"
-                        x2="0"
-                        y2="1"
-                      >
-                        <Stop
-                          offset="0%"
-                          stopColor={glass.onGlossy}
-                          stopOpacity="0.40"
-                        />
-                        <Stop
-                          offset="100%"
-                          stopColor={glass.onGlossy}
-                          stopOpacity="0.04"
-                        />
-                      </SvgLinearGradient>
-                    </Defs>
-                    <Path
-                      d="M12,2 L308,2 C314,2 318,6 318,12 L318,17 C240,23 80,23 2,17 L2,12 C2,6 6,2 12,2 Z"
-                      fill="url(#btnConvexSheen)"
-                    />
-                  </Svg>
+                    colors={[...glass.submitTopHighlight]}
+                    start={{ x: 0.5, y: 0 }}
+                    end={{ x: 0.5, y: 1 }}
+                    style={styles.submitTopHighlight}
+                  />
                   {loading ? (
                     <ActivityIndicator size="small" color={glass.onGlossy} />
                   ) : null}
@@ -617,23 +721,55 @@ export default function LoginScreen() {
                   {!loading ? (
                     <MaterialIcons
                       name="arrow-forward"
-                      size={18}
+                      size={IconSize.md}
                       color={glass.onGlossy}
                       importantForAccessibility="no"
                     />
                   ) : null}
-                </GlossySurface>
+                </LinearGradient>
               </View>
             </MotionPressable>
+
+            <Text
+              style={[styles.helperText, { color: palette.onSurfaceVariant }]}
+            >
+              Tidak perlu daftar. Cukup pakai akun AIS Unmul.
+            </Text>
           </LiquidGlassSurface>
         </Animated.View>
       </ScrollView>
+
+      {/* Smooth theme transition overlay */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: palette.background },
+          themeFadeOverlayStyle,
+        ]}
+      />
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, position: 'relative' },
+  themeToggleBtn: {
+    position: 'absolute',
+    right: 16,
+    width: 44,
+    height: 44,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.16,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: Spacing.pageMargin,
@@ -642,54 +778,66 @@ const styles = StyleSheet.create({
   },
   brandSection: {
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     paddingTop: 8,
-    paddingBottom: 16,
+    paddingBottom: 14,
   },
   titleGroup: {
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
   cardWrapper: {
     marginBottom: 'auto',
   },
   logoEmblem: {
-    width: 60,
-    height: 60,
-    borderRadius: 18,
+    width: 64,
+    height: 64,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.18,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
     elevation: 8,
+  },
+  logoLetter: {
+    fontSize: 32,
+    fontFamily: FontFamily.extraBold,
+    lineHeight: 36,
   },
   brandTag: {
     fontSize: 12,
     fontFamily: FontFamily.bold,
     letterSpacing: 1,
-    marginTop: 4,
+    marginTop: 2,
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 6,
   },
   heroTitle: {
-    fontSize: 28,
+    fontSize: 32,
     fontFamily: FontFamily.extraBold,
-    letterSpacing: -0.5,
+    letterSpacing: -0.6,
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 10,
   },
+  heroSub: {
+    fontSize: 14,
+    fontFamily: FontFamily.medium,
+    textAlign: 'center',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
+  },
   card: {
-    padding: Spacing.xl,
-    gap: Spacing.lg,
+    padding: 24,
+    gap: 16,
     position: 'relative',
     overflow: 'hidden',
   },
   cardSpecularRim: {
     position: 'absolute',
     top: 0,
-    left: 16,
-    right: 16,
+    left: 20,
+    right: 20,
     height: 1.5,
     zIndex: 2,
   },
@@ -709,17 +857,17 @@ const styles = StyleSheet.create({
   fieldGroup: { gap: 6 },
   label: {
     fontSize: 13,
-    fontFamily: FontFamily.semiBold,
+    fontFamily: FontFamily.bold,
   },
   inputWrap: {
-    minHeight: TouchTarget.min + 2,
-    borderRadius: Radius.md,
+    height: 52,
+    borderRadius: 16,
     borderWidth: 1,
-    paddingLeft: 14,
+    paddingLeft: 16,
     paddingRight: 4,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 12,
     overflow: 'hidden',
   },
   input: {
@@ -728,6 +876,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: FontFamily.medium,
     paddingVertical: 10,
+    paddingRight: 12,
   },
   eyeButton: {
     width: 44,
@@ -737,7 +886,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   submitBtn: {
-    minHeight: 52,
+    height: 54,
+    borderRadius: Radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -746,12 +896,12 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
   },
-  buttonConvexOverlay: {
+  submitTopHighlight: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    bottom: 0,
+    height: 26,
   },
   shimmerTrack: {
     position: 'absolute',
@@ -761,7 +911,13 @@ const styles = StyleSheet.create({
     width: 96,
   },
   submitText: {
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: FontFamily.bold,
+  },
+  helperText: {
+    fontSize: 12,
+    fontFamily: FontFamily.medium,
+    textAlign: 'center',
+    marginTop: -4,
   },
 });
