@@ -59,7 +59,9 @@ function RootNavigator() {
     SplashScreen.hideAsync().catch(() => {});
 
     const inLogin = segments[0] === 'login';
-    if (!user && !inLogin) {
+    const isPublicSupport =
+      segments[0] === 'pengaturan' && segments[1] === 'hubungi-admin';
+    if (!user && !inLogin && !isPublicSupport) {
       router.replace('/login');
     } else if (user && inLogin) {
       router.replace('/');

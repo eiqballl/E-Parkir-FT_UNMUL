@@ -80,8 +80,8 @@ export default function HubungiAdminScreen() {
       <GlossyHeader>
         <View style={styles.topNav}>
           <GlassBackButton
-            fallbackHref="/pengaturan"
-            label="Kembali ke Pengaturan"
+            fallbackHref={user ? '/pengaturan' : '/login'}
+            label={user ? 'Kembali ke Pengaturan' : 'Kembali ke Masuk'}
           />
           <View>
             <Text style={[styles.headerLabel, { color: palette.onSurfaceVariant }]}>

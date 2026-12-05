@@ -148,6 +148,9 @@ export const Colors = {
         'rgba(255, 255, 255, 0.28)',
         'rgba(255, 255, 255, 0)',
       ] as const,
+      forgotPasswordColor: '#B93A0A',
+      footerMuted: '#475569',
+      footerLink: '#A8330A',
     },
     promoCard: {
       gradient: ['#CF4807', '#A8330A'] as const,
@@ -345,6 +348,9 @@ export const Colors = {
         'rgba(255, 255, 255, 0.22)',
         'rgba(255, 255, 255, 0)',
       ] as const,
+      forgotPasswordColor: '#FF8A54',
+      footerMuted: '#94A3B8',
+      footerLink: '#FF8A54',
     },
     promoCard: {
       gradient: ['#C94506', '#8C2D03'] as const,
