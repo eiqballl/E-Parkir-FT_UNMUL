@@ -51,21 +51,30 @@ export function LiquidGlassSurface({
     };
   }, []);
 
+  const isDarkCard = isDark && variant === 'card';
   const resolvedBgColor = reduceTransparency
     ? palette.surface
     : tint === 'orange'
       ? palette.filterActiveGlass.gradient[0]
       : intensity
         ? palette.glassFill[intensity]
-        : variant === 'card'
-          ? palette.glassSurface
-          : palette.tabGlassBg;
+        : isDarkCard
+          ? palette.cardSurfaceTop
+          : variant === 'card'
+            ? palette.glassSurface
+            : isDark
+              ? palette.navGlassBg
+              : palette.tabGlassBg;
   const borderColor =
     tint === 'orange'
       ? palette.filterActiveGlass.border
-      : variant === 'card'
-        ? palette.glassBorder
-        : palette.tabGlassBorder;
+      : isDarkCard
+        ? palette.cardBorder
+        : variant === 'card'
+          ? palette.glassBorder
+          : isDark
+            ? palette.navGlassBorder
+            : palette.tabGlassBorder;
 
   const specularNode = showSpecularRim ? (
     <View
@@ -76,19 +85,26 @@ export function LiquidGlassSurface({
           backgroundColor:
             tint === 'orange'
               ? palette.filterActiveGlass.highlight
-              : isDark
-                ? 'rgba(255, 255, 255, 0.22)'
-                : 'rgba(255, 255, 255, 0.92)',
+              : isDarkCard
+                ? palette.cardSpecularRim
+                : isDark
+                  ? palette.navSpecularRim
+                  : 'rgba(255, 255, 255, 0.92)',
         },
       ]}
     />
   ) : null;
 
+  const webBlurValue =
+    isDark && variant === 'bar'
+      ? 'blur(28px) saturate(130%)'
+      : 'blur(24px) saturate(185%)';
+
   const webBlur: ViewStyle | null =
-    Platform.OS === 'web' && !reduceTransparency
+    Platform.OS === 'web' && !reduceTransparency && !isDarkCard
       ? ({
-          backdropFilter: 'blur(24px) saturate(185%)',
-          WebkitBackdropFilter: 'blur(24px) saturate(185%)',
+          backdropFilter: webBlurValue,
+          WebkitBackdropFilter: webBlurValue,
         } as ViewStyle)
       : null;
 
@@ -102,7 +118,12 @@ export function LiquidGlassSurface({
       }
     : null;
 
-  if (Platform.OS === 'ios' && isLiquidGlassAvailable() && !reduceTransparency) {
+  if (
+    Platform.OS === 'ios' &&
+    isLiquidGlassAvailable() &&
+    !reduceTransparency &&
+    !isDarkCard
+  ) {
     return (
       <GlassView
         glassEffectStyle="regular"
@@ -142,7 +163,18 @@ export function LiquidGlassSurface({
         style,
       ]}
     >
-      {!reduceTransparency ? (
+      {isDarkCard && !reduceTransparency ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[palette.cardSurfaceTop, palette.cardSurfaceBottom]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={[
+            StyleSheet.absoluteFill,
+            borderRadius !== undefined ? { borderRadius } : null,
+          ]}
+        />
+      ) : !reduceTransparency && !isDarkCard ? (
         <LinearGradient
           pointerEvents="none"
           colors={[...palette.glassHighlight]}

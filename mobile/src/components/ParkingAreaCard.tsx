@@ -25,7 +25,7 @@ export function ParkingAreaCard({
   onPress,
   showVehicleSuffix = false,
 }: ParkingAreaCardProps) {
-  const { palette } = useApp();
+  const { isDark, palette } = useApp();
   const glass = palette.rowGlass;
   const statusVisual = getStatusVisual(area.status, palette);
   const displayName = area.name.replace('Parkiran ', '');
@@ -41,29 +41,40 @@ export function ParkingAreaCard({
       scaleTo={0.98}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${titleText}, ${area.availableSlots} dari ${area.totalSlots} tempat kosong, ${area.status}. Ketuk untuk melihat denah`}
-      accessibilityHint="Ketuk untuk membuka denah area di tab Peta"
+      accessibilityLabel={`${titleText}, ${area.availableSlots} dari ${area.totalSlots} tempat kosong, ${area.status}. Ketuk untuk melihat peta`}
+      accessibilityHint="Ketuk untuk membuka peta area di tab Peta"
       style={[
         styles.card,
         {
-          backgroundColor: glass.bg,
-          borderColor: glass.border,
+          backgroundColor: isDark ? palette.cardSurfaceTop : glass.bg,
+          borderColor: isDark ? palette.cardBorder : glass.border,
           opacity: isFull ? 0.58 : 1,
         },
         Shadows.card,
       ]}
     >
-      {/* Lightweight faux-glass top sheen (no heavy blur per row) */}
+      {/* Solid subtle gradient in dark mode; lightweight faux-glass sheen in light mode */}
       <LinearGradient
         pointerEvents="none"
-        colors={[...glass.sheen]}
+        colors={
+          isDark
+            ? [palette.cardSurfaceTop, palette.cardSurfaceBottom]
+            : [...glass.sheen]
+        }
         start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 0.7 }}
+        end={{ x: 0.5, y: isDark ? 1 : 0.7 }}
         style={StyleSheet.absoluteFill}
       />
       <View
         pointerEvents="none"
-        style={[styles.specularRim, { backgroundColor: glass.specular }]}
+        style={[
+          styles.specularRim,
+          {
+            backgroundColor: isDark
+              ? palette.cardSpecularRim
+              : glass.specular,
+          },
+        ]}
       />
 
       <View
@@ -132,7 +143,7 @@ export function ParkingAreaCard({
           ]}
         >
           <Text style={[styles.linkText, { color: glass.pillText }]}>
-            Lihat denah
+            Lihat peta
           </Text>
           <MaterialIcons
             name="chevron-right"

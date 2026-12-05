@@ -197,7 +197,7 @@ export default function TrenScreen() {
         >
           <View style={styles.chartHeader}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[styles.dayHint, { color: palette.onSurfaceVariant }]}>
+              <Text style={[styles.dayHint, { color: palette.scheduleMutedText }]}>
                 {isViewingToday
                   ? `Hari Ini · ${dayFullName}`
                   : `Hari ${dayFullName}`}
