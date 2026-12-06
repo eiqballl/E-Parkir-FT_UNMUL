@@ -9,7 +9,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { Radius, Spacing } from '../constants/theme';
+import { Radius, Spacing, TouchTarget } from '../constants/theme';
 import { useApp } from '../context/AppContext';
 
 export function ShimmerBlock({
@@ -61,29 +61,46 @@ export function ShimmerBlock({
   );
 }
 
-export function AreaGridSkeleton() {
-  const { palette } = useApp();
+export function AreaListSkeleton({ count = 3 }: { count?: number }) {
+  const { isDark, palette } = useApp();
+  const safeCount = Math.max(1, Math.min(6, count || 3));
+
   return (
-    <View style={styles.grid}>
-      {[0, 1, 2, 3].map((idx) => (
+    <View
+      accessible
+      accessibilityLabel="Memuat data area parkir"
+      accessibilityState={{ busy: true }}
+      style={styles.areaList}
+    >
+      {Array.from({ length: safeCount }, (_, idx) => (
         <View
           key={idx}
           style={[
-            styles.card,
+            styles.areaRowCard,
             {
-              backgroundColor: palette.surface,
-              borderColor: palette.outlineVariant,
+              backgroundColor: isDark
+                ? palette.cardSurfaceTop
+                : palette.rowGlass.bg,
+              borderColor: isDark
+                ? palette.cardBorder
+                : palette.rowGlass.border,
             },
           ]}
         >
-          <View style={styles.row}>
-            <ShimmerBlock width={34} height={34} borderRadius={10} />
-            <ShimmerBlock width={58} height={22} borderRadius={Radius.full} />
+          <ShimmerBlock
+            width={44}
+            height={44}
+            borderRadius={Radius.md}
+            style={{ flexShrink: 0 }}
+          />
+          <View style={styles.areaMiddleCol}>
+            <ShimmerBlock width={112} height={18} borderRadius={6} />
+            <ShimmerBlock width={96} height={14} borderRadius={6} />
           </View>
-          <ShimmerBlock width="75%" height={15} />
-          <ShimmerBlock width="45%" height={12} />
-          <ShimmerBlock width="55%" height={24} />
-          <ShimmerBlock width="100%" height={5} borderRadius={Radius.full} />
+          <View style={styles.areaRightCol}>
+            <ShimmerBlock width={88} height={24} borderRadius={Radius.full} />
+            <ShimmerBlock width={82} height={24} borderRadius={Radius.full} />
+          </View>
         </View>
       ))}
     </View>
@@ -120,18 +137,30 @@ export function ChartSkeleton() {
 }
 
 const styles = StyleSheet.create({
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: Spacing.md,
+  areaList: {
+    gap: Spacing.md,
   },
-  card: {
-    width: '48.2%',
+  areaRowCard: {
+    width: '100%',
+    minHeight: TouchTarget.min + 24,
     borderRadius: Radius.xl,
     borderWidth: 1,
-    padding: Spacing.md,
-    gap: 10,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md + 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  areaMiddleCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  areaRightCol: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 6,
+    flexShrink: 0,
   },
   row: {
     flexDirection: 'row',

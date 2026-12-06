@@ -2,7 +2,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -27,7 +27,7 @@ import { HowToUseGuide } from '../../components/HowToUseGuide';
 import { LiquidGlassSurface } from '../../components/LiquidGlassSurface';
 import { MotionPressable } from '../../components/MotionPressable';
 import { ParkingAreaCard } from '../../components/ParkingAreaCard';
-import { AreaGridSkeleton } from '../../components/ShimmerPlaceholder';
+import { AreaListSkeleton } from '../../components/ShimmerPlaceholder';
 import { StateBanner } from '../../components/StateBanner';
 import {
   FontFamily,
@@ -47,6 +47,7 @@ import {
 import { ParkingArea, VehicleFilter } from '../../types/parking';
 
 const GUIDE_DISMISSED_KEY = 'eparkir.guideDismissed';
+const MIN_REFRESH_SKELETON_MS = 1000;
 
 /**
  * Parameter pegas pil aktif filter kendaraan (~250-280 ms tanpa pantulan).
@@ -102,6 +103,7 @@ export default function BerandaScreen() {
   const [guideDismissed, setGuideDismissed] = useState<boolean | null>(null);
   const [filterBarWidth, setFilterBarWidth] = useState(0);
   const spinDeg = useSharedValue(0);
+  const listOpacity = useSharedValue(1);
   const pillX = useSharedValue(0);
   const showFirstTimeModal =
     !isHydrating && Boolean(user) && !hasChosenDefaultVehicle;
@@ -224,7 +226,36 @@ export default function BerandaScreen() {
     return `${fallbackHour} WITA`;
   }, [lastUpdated]);
 
+  const showSkeleton =
+    refreshing || (syncStatus === 'loading' && areas.length === 0);
+  const skeletonCount =
+    sortedAreas.length > 0
+      ? Math.min(6, Math.max(1, sortedAreas.length))
+      : 3;
+  const wasSkeletonRef = useRef(showSkeleton);
+
+  useEffect(() => {
+    if (wasSkeletonRef.current && !showSkeleton) {
+      if (reducedMotion) {
+        listOpacity.value = 1;
+      } else {
+        listOpacity.value = 0;
+        listOpacity.value = withTiming(1, {
+          duration: 200,
+          easing: Easing.out(Easing.cubic),
+        });
+      }
+    }
+    wasSkeletonRef.current = showSkeleton;
+  }, [showSkeleton, reducedMotion, listOpacity]);
+
+  const listFadeStyle = useAnimatedStyle(() => ({
+    opacity: listOpacity.value,
+  }));
+
   const handleRefresh = async () => {
+    if (refreshing) return;
+    const startedAt = Date.now();
     setRefreshing(true);
     if (!reducedMotion) {
       spinDeg.set(0);
@@ -236,9 +267,19 @@ export default function BerandaScreen() {
         )
       );
     }
-    await refreshAreas();
-    spinDeg.set(0);
-    setRefreshing(false);
+    try {
+      await refreshAreas();
+      const remaining = Math.max(
+        0,
+        MIN_REFRESH_SKELETON_MS - (Date.now() - startedAt)
+      );
+      if (remaining > 0) {
+        await new Promise((resolve) => setTimeout(resolve, remaining));
+      }
+    } finally {
+      spinDeg.set(0);
+      setRefreshing(false);
+    }
   };
 
   const refreshIconStyle = useAnimatedStyle(() => ({
@@ -752,8 +793,8 @@ export default function BerandaScreen() {
         </View>
 
         {/* 6. Daftar area */}
-        {syncStatus === 'loading' || refreshing ? (
-          <AreaGridSkeleton />
+        {showSkeleton ? (
+          <AreaListSkeleton count={skeletonCount} />
         ) : sortedAreas.length === 0 ? (
           <StateBanner
             type="empty"
@@ -762,7 +803,7 @@ export default function BerandaScreen() {
             onAction={() => setDefaultVehicle('all')}
           />
         ) : (
-          <View style={styles.areaList}>
+          <Animated.View style={[styles.areaList, listFadeStyle]}>
             {sortedAreas.map((area) => (
               <ParkingAreaCard
                 key={area.id}
@@ -771,7 +812,7 @@ export default function BerandaScreen() {
                 onPress={() => openAreaInMap(area.id)}
               />
             ))}
-          </View>
+          </Animated.View>
         )}
       </View>
 

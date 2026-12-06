@@ -225,7 +225,8 @@ function SwipeableTabsShell() {
   const { isDark, palette } = useApp();
   const { width: windowWidth } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState(0);
-  const pageWidth = measuredWidth > 0 ? measuredWidth : windowWidth;
+  const pageWidth = measuredWidth;
+  const fallbackPageWidth = measuredWidth > 0 ? measuredWidth : windowWidth;
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const [reduceTransparency, setReduceTransparency] = useState(false);
@@ -235,7 +236,7 @@ function SwipeableTabsShell() {
   const focusedName =
     (state.routes[state.index]?.name as TabRouteName | undefined) ?? 'index';
   const activeIndex = Math.max(0, TAB_ORDER.indexOf(focusedName));
-  const scrollX = useSharedValue(activeIndex * pageWidth);
+  const scrollX = useSharedValue(0);
   const pillIndex = useSharedValue(activeIndex);
   const pillStretch = useSharedValue(0);
   const dragStartIndex = useSharedValue(activeIndex);
@@ -243,6 +244,7 @@ function SwipeableTabsShell() {
   const prevIndexRef = useRef(activeIndex);
   const isProgrammaticRef = useRef(false);
   const hasSyncedInitialRef = useRef(false);
+  const scrollSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -261,17 +263,67 @@ function SwipeableTabsShell() {
   const bottomFloat =
     Platform.OS === 'web' ? 16 : Math.max(insets.bottom + 8, 16);
 
+  const clearScrollSyncTimer = useCallback(() => {
+    if (scrollSyncTimerRef.current) {
+      clearTimeout(scrollSyncTimerRef.current);
+      scrollSyncTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearScrollSyncTimer();
+    };
+  }, [clearScrollSyncTimer]);
+
+  const syncPageFromOffset = useCallback(
+    (offsetX: number) => {
+      if (isProgrammaticRef.current || pageWidth <= 0) return;
+      const rawIdx = Math.round(offsetX / pageWidth);
+      const nextIdx = Math.max(0, Math.min(TAB_ORDER.length - 1, rawIdx));
+      const targetName = TAB_ORDER[nextIdx];
+      if (targetName && nextIdx !== activeIndex) {
+        navigation.navigate(targetName as never);
+      }
+    },
+    [activeIndex, navigation, pageWidth]
+  );
+
+  const scheduleScrollSync = useCallback(
+    (offsetX: number) => {
+      clearScrollSyncTimer();
+      if (isProgrammaticRef.current || pageWidth <= 0) return;
+      scrollSyncTimerRef.current = setTimeout(() => {
+        scrollSyncTimerRef.current = null;
+        syncPageFromOffset(offsetX);
+      }, 120);
+    },
+    [clearScrollSyncTimer, pageWidth, syncPageFromOffset]
+  );
+
+  const cancelProgrammaticGuard = useCallback(() => {
+    isProgrammaticRef.current = false;
+  }, []);
+
   const scrollHandler = useAnimatedScrollHandler({
+    onBeginDrag: () => {
+      runOnJS(cancelProgrammaticGuard)();
+    },
     onScroll: (event) => {
-      scrollX.value = event.contentOffset.x;
+      const offsetX = event.contentOffset.x;
+      scrollX.value = offsetX;
+      runOnJS(scheduleScrollSync)(offsetX);
     },
   });
 
   useEffect(() => {
     if (pageWidth <= 0) return;
     const targetX = activeIndex * pageWidth;
+    clearScrollSyncTimer();
+
     if (!hasSyncedInitialRef.current) {
       hasSyncedInitialRef.current = true;
+      scrollX.value = targetX;
       scrollRef.current?.scrollTo({
         x: targetX,
         animated: false,
@@ -280,27 +332,35 @@ function SwipeableTabsShell() {
     }
 
     isProgrammaticRef.current = true;
+    if (reducedMotion) {
+      scrollX.value = targetX;
+    }
     scrollRef.current?.scrollTo({
       x: targetX,
       animated: !reducedMotion,
     });
-    const timer = setTimeout(() => {
+    const timer = setTimeout(
+      () => {
+        isProgrammaticRef.current = false;
+      },
+      reducedMotion ? 50 : 360
+    );
+    return () => {
+      clearTimeout(timer);
       isProgrammaticRef.current = false;
-    }, 360);
-    return () => clearTimeout(timer);
-  }, [activeIndex, pageWidth, reducedMotion]);
+    };
+  }, [activeIndex, pageWidth, reducedMotion, clearScrollSyncTimer, scrollX]);
 
-  const syncPageFromOffset = (offsetX: number) => {
-    if (isProgrammaticRef.current || pageWidth <= 0) return;
-    const rawIdx = Math.round(offsetX / pageWidth);
-    const nextIdx = Math.max(0, Math.min(TAB_ORDER.length - 1, rawIdx));
-    const targetName = TAB_ORDER[nextIdx];
-    if (targetName && nextIdx !== activeIndex) {
-      navigation.navigate(targetName as never);
-    }
+  const handleScrollEndDrag = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    clearScrollSyncTimer();
+    syncPageFromOffset(e.nativeEvent.contentOffset.x);
   };
 
-  const handleScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+  const handleMomentumScrollEnd = (
+    e: NativeSyntheticEvent<NativeScrollEvent>
+  ) => {
+    clearScrollSyncTimer();
+    isProgrammaticRef.current = false;
     syncPageFromOffset(e.nativeEvent.contentOffset.x);
   };
 
@@ -400,10 +460,13 @@ function SwipeableTabsShell() {
   }, [activeIndex, reducedMotion]);
 
   const indicatorStyle = useAnimatedStyle(() => {
-    if (tabWidth <= 0) {
+    if (tabWidth <= 0 || pageWidth <= 0) {
       return { opacity: 0 };
     }
-    const translateX = pillIndex.value * tabWidth;
+    const progress = isPanningSV.value
+      ? pillIndex.value
+      : Math.max(0, Math.min(TAB_ORDER.length - 1, scrollX.value / pageWidth));
+    const translateX = progress * tabWidth;
     const scaleX = 1 + pillStretch.value * 0.14;
     const scaleY = 1 - pillStretch.value * 0.05;
     return {
@@ -430,8 +493,8 @@ function SwipeableTabsShell() {
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={scrollHandler}
-        onScrollEndDrag={handleScrollEnd}
-        onMomentumScrollEnd={handleScrollEnd}
+        onScrollEndDrag={handleScrollEndDrag}
+        onMomentumScrollEnd={handleMomentumScrollEnd}
         style={styles.pager}
       >
         {TAB_ORDER.map((name, idx) => {
@@ -443,7 +506,7 @@ function SwipeableTabsShell() {
             <AnimatedTabPage
               key={name}
               index={idx}
-              pageWidth={pageWidth}
+              pageWidth={fallbackPageWidth}
               scrollX={scrollX}
             >
               {descriptor ? descriptor.render() : null}
